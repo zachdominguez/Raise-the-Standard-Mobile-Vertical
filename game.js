@@ -28,8 +28,6 @@ const {
   ExplainerVideo,
 } = window.APA;
 
-const HI_SCORE_KEY = 'apa_raise_the_standard_hiscore_v1';
-const TOP_SCORES_KEY = 'apa_raise_the_standard_top5_v1';
 const ROUND_DURATION = 30.0;
 const STREAK_TARGET = 7;
 const TARGET_FPS = 60;
@@ -54,10 +52,16 @@ class APARaiseTheStandardGame {
     this.intro = new IntroScreen(this.sprites);
     this.explainer = new ExplainerVideo(this.sprites, this.audio);
 
-    // Load persisted Top 5 High Scores (displayed on Intro & Results screens)
-    this.topScores = this._loadTopScores();
-    this.hiScore = this.topScores.length > 0 ? this.topScores[0] : 0;
-    this.lastRankIndex = -1;
+    // Global Shared Firebase Firestore Leaderboard (zero localStorage!)
+    this.leaderboard = window.APA.Leaderboard || null;
+    this.globalScores = [];
+    this.globalScoresLoading = false;
+    this.globalScoresLoaded = false;
+    this.globalScoresError = null;
+    this.hiScore = 0;
+    this.submittedScoreId = null;
+    this.scoreSubmitted = false;
+    this.isSubmittingScore = false;
     this.hasSeenExplainer = false;
 
     // Game State: 'INTRO' | 'EXPLAINER' | 'READY' | 'PLAYING' | 'TIMEUP' | 'RESULTS'
@@ -135,6 +139,7 @@ class APARaiseTheStandardGame {
     this._bindViewportAndLifecycle();
     this._syncMenus();
     this.audio.startMenuMusic();
+    this._refreshGlobalLeaderboard();
     this._lastTime = performance.now();
     this._rafId = requestAnimationFrame(this._boundLoop);
   }
@@ -155,61 +160,184 @@ class APARaiseTheStandardGame {
     ];
   }
 
-  _loadHiScore() {
-    try {
-      const v = parseInt(localStorage.getItem(HI_SCORE_KEY) || '0', 10);
-      return Number.isFinite(v) && v > 0 ? v : 0;
-    } catch (_) {
-      return 0;
+  // ==========================================================================
+  // GLOBAL FIREBASE FIRESTORE TOP 10 LEADERBOARD (NO LOCALSTORAGE)
+  // ==========================================================================
+
+  async _refreshGlobalLeaderboard() {
+    if (!this.leaderboard) {
+      this.globalScoresLoading = false;
+      this.globalScoresLoaded = false;
+      this.globalScoresError = 'Leaderboard unavailable right now.';
+      this._renderLeaderboardList();
+      return;
+    }
+
+    this.globalScoresLoading = true;
+    this.globalScoresError = null;
+    this._renderLeaderboardList();
+
+    const res = await this.leaderboard.fetchTopScores(10);
+    this.globalScoresLoading = false;
+    if (res.ok) {
+      this.globalScores = res.scores;
+      this.globalScoresLoaded = true;
+      this.globalScoresError = null;
+      this.hiScore = res.scores.length > 0 ? res.scores[0].score : 0;
+    } else {
+      this.globalScoresLoaded = false;
+      this.globalScoresError = res.error || 'Leaderboard unavailable right now.';
+    }
+
+    this._updateMenuBestDisplay();
+    this._renderLeaderboardList();
+  }
+
+  _updateMenuBestDisplay() {
+    const hiScoreEl = document.getElementById('menuHiScore');
+    if (!hiScoreEl) return;
+    if (this.hiScore > 0) {
+      hiScoreEl.textContent = `GLOBAL BEST ${String(this.hiScore).padStart(6, '0')}`;
+    } else {
+      hiScoreEl.textContent = '';
     }
   }
 
-  _saveHiScore(val) {
-    try {
-      localStorage.setItem(HI_SCORE_KEY, String(val));
-    } catch (_) {}
+  _setSubmitMessage(text, kind = '') {
+    const msgEl = document.getElementById('scoreSubmitMsg');
+    if (!msgEl) return;
+    msgEl.textContent = text || '';
+    msgEl.classList.remove('is-error', 'is-success');
+    if (kind === 'error') msgEl.classList.add('is-error');
+    if (kind === 'success') msgEl.classList.add('is-success');
   }
 
-  _loadTopScores() {
-    let list = [];
-    try {
-      const raw = localStorage.getItem(TOP_SCORES_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          list = parsed
-            .map((n) => parseInt(n, 10))
-            .filter((n) => Number.isFinite(n) && n > 0)
-            .sort((a, b) => b - a)
-            .slice(0, 5);
-        }
+  _syncScoreSubmissionUI() {
+    const form = document.getElementById('scoreSubmitForm');
+    const row = document.getElementById('scoreSubmitRow');
+    const input = document.getElementById('playerNameInput');
+    const submitBtn = document.getElementById('btnSubmitScore');
+    if (!form || !row) return;
+
+    const canSubmit = this.score > 0;
+    form.classList.toggle('hidden', !canSubmit && !this.scoreSubmitted);
+    row.classList.toggle('hidden', !canSubmit || this.scoreSubmitted);
+
+    if (input) {
+      input.disabled = this.isSubmittingScore || this.scoreSubmitted;
+    }
+    if (submitBtn) {
+      submitBtn.disabled = this.isSubmittingScore || this.scoreSubmitted;
+      submitBtn.textContent = this.isSubmittingScore ? '...' : 'SUBMIT';
+    }
+  }
+
+  async _handleScoreSubmit(e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (this.state !== 'RESULTS' || this.scoreSubmitted || this.isSubmittingScore) return;
+    if (this.score <= 0) {
+      this._setSubmitMessage('Score points to submit to the board.', 'error');
+      return;
+    }
+
+    const input = document.getElementById('playerNameInput');
+    const rawName = input ? input.value : '';
+
+    if (!this.leaderboard) {
+      this._setSubmitMessage('Leaderboard unavailable right now.', 'error');
+      return;
+    }
+
+    const check = this.leaderboard.validateName(rawName);
+    if (!check.ok) {
+      this._setSubmitMessage(check.error, 'error');
+      if (input) input.focus();
+      return;
+    }
+
+    this.isSubmittingScore = true;
+    this._syncScoreSubmissionUI();
+    this._setSubmitMessage('SAVING SCORE...', '');
+
+    const res = await this.leaderboard.submitScore(check.name, this.score);
+    this.isSubmittingScore = false;
+
+    if (!res.ok) {
+      this._syncScoreSubmissionUI();
+      this._setSubmitMessage(res.error || 'Could not save score.', 'error');
+      return;
+    }
+
+    this.scoreSubmitted = true;
+    this.submittedScoreId = res.id;
+    if (input) input.blur();
+    this._syncScoreSubmissionUI();
+    this._setSubmitMessage(`POSTED AS ${res.name}!`, 'success');
+    this.audio.playStartCoin();
+
+    await this._refreshGlobalLeaderboard();
+  }
+
+  _renderLeaderboardList() {
+    const listEl = document.getElementById('leaderboardList');
+    if (!listEl) return;
+    listEl.textContent = '';
+
+    if (this.globalScoresLoading && this.globalScores.length === 0) {
+      const status = document.createElement('div');
+      status.className = 'leaderboard-status';
+      status.textContent = 'LOADING TOP 10...';
+      listEl.appendChild(status);
+      return;
+    }
+
+    if (this.globalScoresError && this.globalScores.length === 0) {
+      const status = document.createElement('div');
+      status.className = 'leaderboard-status is-error';
+      status.textContent = this.globalScoresError;
+      listEl.appendChild(status);
+      return;
+    }
+
+    if (this.globalScores.length === 0) {
+      const status = document.createElement('div');
+      status.className = 'leaderboard-status';
+      status.textContent = 'NO SCORES YET — BE #1!';
+      listEl.appendChild(status);
+      return;
+    }
+
+    this.globalScores.forEach((entry, idx) => {
+      const row = document.createElement('div');
+      row.className = 'leaderboard-row';
+      row.setAttribute('role', 'listitem');
+      if (idx === 0) row.classList.add('is-top1');
+      else if (idx === 1) row.classList.add('is-top2');
+      else if (idx === 2) row.classList.add('is-top3');
+      if (this.submittedScoreId && entry.id === this.submittedScoreId) {
+        row.classList.add('is-mine');
       }
-    } catch (_) {}
 
-    const legacy = this._loadHiScore();
-    if (legacy > 0 && !list.includes(legacy)) {
-      list.push(legacy);
-      list.sort((a, b) => b - a);
-      list = list.slice(0, 5);
-    }
-    return list;
-  }
+      const rankSpan = document.createElement('span');
+      rankSpan.className = 'lb-rank';
+      rankSpan.textContent = `${idx + 1}.`;
 
-  _recordTopScore(score) {
-    this.lastRankIndex = -1;
-    if (score <= 0) return;
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'lb-name';
+      nameSpan.textContent = entry.name;
 
-    const next = [...this.topScores];
-    let insertIdx = next.findIndex((s) => score > s);
-    if (insertIdx === -1) insertIdx = next.length;
-    if (insertIdx < 5) {
-      next.splice(insertIdx, 0, score);
-      this.topScores = next.slice(0, 5);
-      this.lastRankIndex = insertIdx;
-      try {
-        localStorage.setItem(TOP_SCORES_KEY, JSON.stringify(this.topScores));
-      } catch (_) {}
-    }
+      const scoreSpan = document.createElement('span');
+      scoreSpan.className = 'lb-score';
+      scoreSpan.textContent = String(entry.score).padStart(6, '0');
+
+      row.appendChild(rankSpan);
+      row.appendChild(nameSpan);
+      row.appendChild(scoreSpan);
+      listEl.appendChild(row);
+    });
   }
 
   // ==========================================================================
@@ -334,8 +462,10 @@ class APARaiseTheStandardGame {
     this.canvas.addEventListener('lostpointercapture', releaseCanvasPointer);
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // Keyboard Controls (Desktop Support)
+    // Keyboard Controls (Desktop Support — ignored while typing a leaderboard name!)
     window.addEventListener('keydown', (e) => {
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
         this.keys.left = true;
       } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
@@ -380,13 +510,29 @@ class APARaiseTheStandardGame {
       });
     }
 
-    // Start Menu, Explainer Back/Next & Results Overlay Buttons
+    // Start Menu, Explainer Back/Next, Score Submit & Results Overlay Controls
     const btnStartGame = document.getElementById('btnStartGame');
     const btnHowToPlay = document.getElementById('btnHowToPlay');
     const btnBackExplainer = document.getElementById('btnBackExplainer');
     const btnSkipExplainer = document.getElementById('btnSkipExplainer');
     const btnPlayAgain = document.getElementById('btnPlayAgain');
     const btnMainMenu = document.getElementById('btnMainMenu');
+    const scoreSubmitForm = document.getElementById('scoreSubmitForm');
+    const playerNameInput = document.getElementById('playerNameInput');
+
+    if (scoreSubmitForm) {
+      scoreSubmitForm.addEventListener('submit', (e) => {
+        this._handleScoreSubmit(e);
+      });
+    }
+    if (playerNameInput) {
+      playerNameInput.addEventListener('input', () => {
+        if (playerNameInput.value.length > 15) {
+          playerNameInput.value = playerNameInput.value.slice(0, 15);
+        }
+        this._setSubmitMessage('', '');
+      });
+    }
 
     if (btnStartGame) {
       btnStartGame.addEventListener('click', (e) => {
@@ -465,14 +611,11 @@ class APARaiseTheStandardGame {
     const resultsMenu = document.getElementById('resultsMenuOverlay');
     const menuBtn = document.getElementById('menuToggle');
     const muteBtn = document.getElementById('muteToggle');
-    const hiScoreEl = document.getElementById('menuHiScore');
 
     if (this.cabinetEl) {
       this.cabinetEl.dataset.state = this.state;
     }
-    if (hiScoreEl) {
-      hiScoreEl.textContent = `BEST ${String(this.hiScore).padStart(6, '0')}`;
-    }
+    this._updateMenuBestDisplay();
     if (startMenu) {
       startMenu.classList.toggle('hidden', this.state !== 'INTRO');
     }
@@ -488,6 +631,10 @@ class APARaiseTheStandardGame {
     }
     if (muteBtn) {
       muteBtn.classList.toggle('hidden', this.state !== 'INTRO');
+    }
+    if (this.state === 'RESULTS') {
+      this._syncScoreSubmissionUI();
+      this._renderLeaderboardList();
     }
     this._syncExplainerButton();
     this._canvasRect = null;
@@ -587,7 +734,12 @@ class APARaiseTheStandardGame {
     this.rtsBonuses = 0;
     this.throwsTotal = 0;
     this.newHiScore = false;
-    this.lastRankIndex = -1;
+    this.scoreSubmitted = false;
+    this.submittedScoreId = null;
+    this.isSubmittingScore = false;
+    this._setSubmitMessage('', '');
+    const nameInput = document.getElementById('playerNameInput');
+    if (nameInput) nameInput.value = '';
 
     this.handX = GAME_W / 2;
     this.targetHandX = GAME_W / 2;
@@ -630,12 +782,12 @@ class APARaiseTheStandardGame {
     this.audio.playTimeUp();
     this.audio.speak('Time up!', { rate: 1.15, pitch: 1.05, priority: true });
 
-    if (this.score > this.hiScore) {
-      this.hiScore = this.score;
-      this.newHiScore = true;
-      this._saveHiScore(this.hiScore);
-    }
-    this._recordTopScore(this.score);
+    this.scoreSubmitted = false;
+    this.submittedScoreId = null;
+    this.isSubmittingScore = false;
+    this._setSubmitMessage('', '');
+    this.newHiScore = this.score > 0 && this.globalScoresLoaded && this.score > this.hiScore;
+    this._refreshGlobalLeaderboard();
   }
 
   _throwLanyard() {
@@ -1770,28 +1922,26 @@ class APARaiseTheStandardGame {
   }
 
   _renderResultsScreen(ctx) {
-    ctx.fillStyle = 'rgba(5, 10, 24, 0.90)';
+    ctx.fillStyle = 'rgba(5, 10, 24, 0.92)';
     ctx.fillRect(0, 0, GAME_W, GAME_H);
 
     // Outer vertical arcade panel frame
     ctx.fillStyle = '#0c1836';
-    ctx.fillRect(10, 12, GAME_W - 20, GAME_H - 24);
+    ctx.fillRect(10, 10, GAME_W - 20, GAME_H - 20);
     ctx.strokeStyle = '#336bd6';
     ctx.lineWidth = 2;
-    ctx.strokeRect(11, 13, GAME_W - 22, GAME_H - 26);
+    ctx.strokeRect(11, 11, GAME_W - 22, GAME_H - 22);
     ctx.fillStyle = '#e32e24';
-    ctx.fillRect(12, 14, GAME_W - 24, 3);
+    ctx.fillRect(12, 12, GAME_W - 24, 3);
 
     const cx = GAME_W / 2;
     const rank = this._getAviationRank();
 
-    // 1. RANK BADGE HEADER (y: 26..102)
-    drawPixelText(ctx, 'RANK', cx, 26, { scale: 1, color: '#8ab8ff', align: 'center' });
-
-    const iconBoxW = 68;
-    const iconBoxH = 34;
+    // 1. COMPACT RANK BADGE HEADER (y: 20..76)
+    const iconBoxW = 64;
+    const iconBoxH = 30;
     const iconBoxX = Math.round(cx - iconBoxW / 2);
-    const iconBoxY = 38;
+    const iconBoxY = 20;
     ctx.fillStyle = '#11224a';
     ctx.fillRect(iconBoxX, iconBoxY, iconBoxW, iconBoxH);
     ctx.strokeStyle = '#2d57a8';
@@ -1808,31 +1958,31 @@ class APARaiseTheStandardGame {
     }
 
     const titleScale = rank.title.length <= 15 ? 2 : 1;
-    drawPixelText(ctx, rank.title, cx, titleScale === 2 ? 80 : 84, {
+    drawPixelText(ctx, rank.title, cx, titleScale === 2 ? 56 : 60, {
       scale: titleScale,
       color: rank.color,
       outline: '#060c1c',
       align: 'center',
     });
 
-    // 2. FINAL SCORE HERO BOX (y: 106..180)
-    const boxX = 20;
-    const boxY = 106;
-    const boxW = GAME_W - 40;
-    const boxH = 74;
+    // 2. FINAL SCORE HERO BOX (y: 78..140)
+    const boxX = 18;
+    const boxY = 78;
+    const boxW = GAME_W - 36;
+    const boxH = 62;
     ctx.fillStyle = '#112759';
     ctx.fillRect(boxX, boxY, boxW, boxH);
     ctx.fillStyle = '#ffd447';
     ctx.fillRect(boxX, boxY, boxW, 2);
     ctx.fillRect(boxX, boxY + boxH - 2, boxW, 2);
 
-    drawPixelText(ctx, 'FINAL SCORE', cx, boxY + 9, {
+    drawPixelText(ctx, 'FINAL SCORE', cx, boxY + 6, {
       scale: 1,
       color: '#8cc4ff',
       align: 'center',
     });
 
-    drawPixelText(ctx, String(this.score).padStart(6, '0'), cx, boxY + 24, {
+    drawPixelText(ctx, String(this.score).padStart(6, '0'), cx, boxY + 19, {
       scale: 3,
       color: '#ffffff',
       outline: '#070e21',
@@ -1842,87 +1992,43 @@ class APARaiseTheStandardGame {
 
     if (this.newHiScore) {
       if (Math.floor(this.nowSec * 3.5) % 2 === 0) {
-        drawPixelText(ctx, 'NEW BEST SCORE!', cx, boxY + 55, {
+        drawPixelText(ctx, 'NEW GLOBAL RECORD!', cx, boxY + 46, {
           scale: 1,
-          color: '#ff4940',
-          outline: '#1f0404',
+          color: '#3dff7c',
+          outline: '#052414',
           align: 'center',
         });
       }
-    } else {
-      drawPixelText(ctx, `BEST: ${String(this.hiScore).padStart(6, '0')}`, cx, boxY + 55, {
+    } else if (this.hiScore > 0) {
+      drawPixelText(ctx, `GLOBAL BEST: ${String(this.hiScore).padStart(6, '0')}`, cx, boxY + 46, {
         scale: 1,
         color: '#ffd447',
         align: 'center',
       });
     }
 
-    // 3. SIMPLIFIED COMPACT TALLY (y: 192..272)
-    const lx = 26;
-    const rx = GAME_W - 26;
+    // 3. ULTRA-COMPACT 2-ROW MISSION TALLY (y: 146..184)
     const acc = this.throwsTotal > 0 ? Math.round((this.pilotsHit / this.throwsTotal) * 100) : 0;
-
-    const rows = [
-      { label: 'PILOTS',       val: `${this.pilotsHit} (+${this.pilotPoints})`, col: '#6eff8e' },
-      { label: 'TRAVELERS',    val: `${this.travelersHit} (-${this.travelersHit * 150})`, col: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
-      { label: 'STREAK BONUS', val: `${this.rtsBonuses} (+${this.rtsBonuses * 250})`, col: '#ffd447' },
-      { label: 'ACCURACY',     val: `${acc}%  MAX ${this.bestStreak}`, col: '#78d4ff' },
+    const statRows = [
+      {
+        left:  { label: `PILOTS ${this.pilotsHit}`, col: '#6eff8e' },
+        right: { label: `TRAV ${this.travelersHit} (-${this.travelersHit * 150})`, col: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
+      },
+      {
+        left:  { label: `BONUS +${this.rtsBonuses * 250}`, col: '#ffd447' },
+        right: { label: `ACC ${acc}% MAX ${this.bestStreak}`, col: '#78d4ff' },
+      },
     ];
 
-    for (let i = 0; i < rows.length; i++) {
-      if (this.tallyRevealStep <= i) continue;
-      const ry = 194 + i * 20;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.48)' : 'rgba(12, 26, 58, 0.48)';
-      ctx.fillRect(20, ry - 4, GAME_W - 40, 16);
-      drawPixelText(ctx, rows[i].label, lx, ry, { scale: 1, color: '#cfe0fa' });
-      drawPixelText(ctx, rows[i].val, rx, ry, { scale: 1, color: rows[i].col, align: 'right' });
+    for (let i = 0; i < statRows.length; i++) {
+      const ry = 148 + i * 18;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.52)' : 'rgba(12, 26, 58, 0.52)';
+      ctx.fillRect(18, ry - 3, GAME_W - 36, 15);
+      drawPixelText(ctx, statRows[i].left.label, 24, ry, { scale: 1, color: statRows[i].left.col });
+      drawPixelText(ctx, statRows[i].right.label, GAME_W - 24, ry, { scale: 1, color: statRows[i].right.col, align: 'right' });
     }
 
-    // 4. TOP 5 SCORES LEADERBOARD (y: 284..404)
-    ctx.fillStyle = '#09132b';
-    ctx.fillRect(20, 284, GAME_W - 40, 120);
-    ctx.strokeStyle = '#2d57a8';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(20.5, 284.5, GAME_W - 41, 119);
-
-    drawPixelText(ctx, 'TOP 5 SCORES', cx, 293, {
-      scale: 1,
-      color: '#ffd447',
-      align: 'center',
-    });
-
-    for (let i = 0; i < 5; i++) {
-      const ry = 312 + i * 18;
-      const val = this.topScores[i];
-      const isCurrent = i === this.lastRankIndex;
-
-      if (isCurrent) {
-        ctx.fillStyle = 'rgba(28, 85, 184, 0.48)';
-        ctx.fillRect(26, ry - 4, GAME_W - 52, 14);
-      } else if (i % 2 === 0) {
-        ctx.fillStyle = 'rgba(18, 36, 78, 0.36)';
-        ctx.fillRect(26, ry - 4, GAME_W - 52, 14);
-      }
-
-      const rankColor = isCurrent ? '#6eff8e' : i === 0 ? '#ffd447' : '#8ab8ff';
-      const valColor = isCurrent
-        ? (Math.floor(this.nowSec * 6) % 2 === 0 ? '#fff599' : '#6eff8e')
-        : val
-        ? (i === 0 ? '#ffe566' : '#e6f0ff')
-        : '#485f8c';
-
-      const prefix = isCurrent ? `>${i + 1}.` : ` ${i + 1}.`;
-      drawPixelText(ctx, prefix, 32, ry, { scale: 1, color: rankColor });
-      drawPixelText(
-        ctx,
-        val ? String(val).padStart(6, '0') : '------',
-        GAME_W - 32,
-        ry,
-        { scale: 1, color: valColor, align: 'right' }
-      );
-    }
-
-    // Bottom zone (y: 416..522) open for thumb-reachable HTML ▶ AGAIN / MENU buttons!
+    // Lower zone (y: 192..526) hosts HTML Score Submission Form, Global Top 10 Leaderboard & PLAY AGAIN / MENU buttons!
   }
 }
 

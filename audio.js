@@ -230,7 +230,7 @@ class ArcadeAudio {
   }
 
   // ==========================================================================
-  // 1. 1987 SEGA SYSTEM 16 / SHINOBI-INSPIRED FM-SYNTH BGM (GAMEPLAY ONLY)
+  // 1. 1986 "DANGER ZONE"-INSPIRED HIGH-OCTANE 80s SYNTH-ROCK BGM (GAMEPLAY)
   // ==========================================================================
 
   startBGM() {
@@ -239,7 +239,7 @@ class ArcadeAudio {
     if (!this.ctx || this.bgmRunning) return;
     this.bgmRunning = true;
     this.hurryMode = false;
-    this.bpm = 144;
+    this.bpm = 158;
     this.bgmStep = 0;
     this.nextNoteTime = this.ctx.currentTime + 0.06;
 
@@ -248,7 +248,7 @@ class ArcadeAudio {
 
   setHurryMode(enabled) {
     this.hurryMode = !!enabled;
-    this.bpm = enabled ? 158 : 144;
+    this.bpm = enabled ? 172 : 158;
   }
 
   stopBGM() {
@@ -656,58 +656,102 @@ class ArcadeAudio {
   _scheduleBGM() {
     if (!this.bgmRunning || !this.ctx) return;
     const lookahead = 0.12;
-    const stepDur = (60 / this.bpm) / 4; // 16th-note grid
+    const stepDur = (60 / this.bpm) / 4; // 16th-note grid (16 steps = 1 bar)
 
-    // 64-step energetic D-minor / F-major arcade action loop (Shinobi Bonus Stage energy!)
-    // Bassline (MIDI notes, 0 = rest)
+    // 128-step (8-bar) 1986 Jet-Fighter Synth-Rock Anthem in E Minor (Danger Zone vibe!)
+    // Relentless driving 8th-note pulsing bassline (E2=40, G2=43, A2=45, B2=47, C2=36, D2=38, C3=48, D3=50)
     const bassPattern = [
-      38, 0, 38, 50,  38, 0, 41, 45,  38, 0, 38, 50,  43, 0, 41, 40,
-      36, 0, 36, 48,  36, 0, 40, 43,  34, 0, 34, 46,  33, 0, 36, 40,
-      38, 0, 38, 50,  41, 0, 45, 48,  43, 0, 43, 55,  41, 0, 40, 38,
-      34, 0, 46, 34,  36, 0, 48, 36,  38, 41, 45, 50, 45, 41, 38, 0,
+      // Bar 1-2: Iconic pounding E2 driving pulse with octave/rock turnarounds
+      40, 0, 40, 0,  40, 0, 40, 0,  40, 0, 40, 0,  43, 0, 45, 0,
+      40, 0, 40, 0,  40, 0, 40, 0,  38, 0, 38, 0,  40, 0, 43, 0,
+      // Bar 3-4: Driving Em -> C -> D -> Em power lift
+      40, 0, 40, 0,  40, 0, 52, 0,  48, 0, 48, 0,  50, 0, 50, 0,
+      40, 0, 40, 0,  40, 0, 43, 0,  45, 0, 45, 0,  47, 0, 50, 0,
+      // Bar 5-6: Chorus ("Highway to the Danger Zone!" driving progression: Em -> D -> C -> D)
+      40, 0, 40, 0,  40, 0, 40, 0,  38, 0, 38, 0,  38, 0, 38, 0,
+      36, 0, 36, 0,  36, 0, 36, 0,  38, 0, 38, 0,  38, 0, 40, 0,
+      // Bar 7-8: Soaring climax & afterburner turnaround (C -> D -> Em -> B7/D)
+      48, 0, 48, 0,  48, 0, 48, 0,  50, 0, 50, 0,  50, 0, 50, 0,
+      40, 0, 40, 0,  43, 0, 45, 0,  47, 0, 45, 0,  43, 0, 38, 0,
     ];
-    // Heroic Sega FM Lead / Brass Melody
+
+    // Soaring 80s Arena Synth-Guitar Lead Hook (MIDI notes, 0 = rest)
     const leadPattern = [
-      62, 0, 0, 65,   69, 0, 67, 65,  62, 0, 57, 62,  65, 0, 64, 0,
-      60, 0, 0, 64,   67, 0, 65, 64,  62, 0, 65, 69,  72, 0, 69, 0,
-      74, 0, 72, 69,  65, 0, 67, 69,  70, 0, 69, 67,  65, 0, 64, 62,
-      70, 0, 67, 70,  72, 0, 69, 72,  74, 0, 74, 0,   76, 0, 74, 0,
+      // Bar 1-2: Signature punchy E-minor syncopated guitar/synth riff
+      64, 0, 0, 64,   67, 0, 69, 0,  71, 0, 69, 67,  64, 0, 0, 0,
+      64, 0, 62, 64,  67, 0, 64, 0,  62, 0, 64, 0,   59, 0, 62, 0,
+      // Bar 3-4: Pre-chorus climbing tension
+      64, 0, 0, 67,   71, 0, 69, 0,  72, 0, 71, 67,  69, 0, 0, 0,
+      67, 0, 69, 0,   71, 0, 74, 0,  76, 0, 74, 0,   71, 0, 69, 0,
+      // Bar 5-6: High-energy anthem chorus hook
+      76, 0, 0, 76,   74, 0, 71, 0,  74, 0, 71, 69,  67, 0, 64, 0,
+      72, 0, 0, 72,   71, 0, 67, 0,  69, 0, 71, 74,  76, 0, 0, 0,
+      // Bar 7-8: Afterburner guitar climax back into Bar 1
+      72, 0, 74, 0,   76, 0, 79, 0,  76, 0, 74, 0,   71, 0, 74, 0,
+      76, 0, 76, 0,   74, 0, 71, 0,  69, 0, 67, 64,  62, 0, 64, 0,
     ];
-    // Synth Brass Stabs (chords on punches)
-    const stabSteps = { 0: [57, 62, 65], 6: [57, 62, 65], 16: [55, 60, 64], 24: [53, 58, 62], 32: [57, 62, 65], 40: [58, 62, 67], 48: [58, 62, 65], 52: [60, 64, 67], 56: [62, 65, 69] };
+
+    // Syncopated 80s DX7 Synth-Brass / Power-Chord Guitar Stabs
+    const stabSteps = {
+      0:   [52, 59, 64], // Em5
+      6:   [52, 59, 64], // Em5 punch
+      12:  [55, 62, 67], // G5
+      16:  [52, 59, 64], // Em5
+      24:  [50, 57, 62], // D5
+      28:  [52, 59, 64], // Em5
+      32:  [52, 59, 64], // Em5
+      40:  [48, 55, 60], // C5
+      44:  [50, 57, 62], // D5
+      48:  [52, 59, 64], // Em5
+      56:  [57, 64, 69], // A5
+      60:  [59, 66, 71], // B5
+      64:  [52, 59, 64], // Chorus Em5
+      70:  [52, 59, 64], // Chorus Em5 syncopated
+      72:  [50, 57, 62], // Chorus D5
+      80:  [48, 55, 60], // Chorus C5
+      86:  [48, 55, 60], // Chorus C5 syncopated
+      88:  [50, 57, 62], // Chorus D5
+      96:  [48, 55, 60], // Climax C5
+      104: [50, 57, 62], // Climax D5
+      112: [52, 59, 64], // Climax Em5
+      120: [59, 66, 71], // Turnaround B5
+      124: [50, 57, 62], // Turnaround D5
+    };
 
     while (this.nextNoteTime < this.ctx.currentTime + lookahead) {
-      const s = this.bgmStep % 64;
+      const s = this.bgmStep % 128;
+      const barStep = s % 16;
       const t = this.nextNoteTime;
 
-      // Kick on 0, 4, 8, 12 (+ syncopation on 14)
-      if (s % 4 === 0 || s % 16 === 14) {
+      // Driving 80s Arena Rock Kick: Beats 1, 3, plus propulsive "and-of-2" / pickup syncopation
+      if (barStep === 0 || barStep === 6 || barStep === 8 || barStep === 14) {
         this._playDrumKick(t);
       }
-      // Snare on 4, 12
-      if (s % 8 === 4) {
+      // Big 80s Gated Rock Snare on beats 2 & 4 (plus fill roll on last beat of Bar 8!)
+      if (barStep === 4 || barStep === 12 || (s >= 124 && s % 2 === 0)) {
         this._playDrumSnare(t);
       }
-      // Crisp 16th hi-hat
-      if (s % 2 === 0 || s % 4 === 3) {
-        this._playHiHat(t, s % 4 === 2 ? 0.055 : 0.03);
+      // Sizzling 8th-note rock hi-hats (extra crisp open accent on bar starts)
+      if (barStep % 2 === 0) {
+        const isCrash = s === 0 || s === 64 || s === 96;
+        this._playHiHat(t, isCrash ? 0.09 : barStep % 4 === 2 ? 0.055 : 0.032, isCrash ? 0.16 : 0.038);
       }
 
-      // Punchy FM Slap Bass
+      // Driving 8th-note Synth Bass Pulse
       const bNote = bassPattern[s];
       if (bNote > 0) {
-        this._playFMBass(t, this._midiToHz(bNote), stepDur * 1.5);
+        this._playFMBass(t, this._midiToHz(bNote), stepDur * 1.75);
       }
 
-      // Sega FM Lead
+      // Soaring Overdriven Synth-Guitar Lead Hook
       const lNote = leadPattern[s];
       if (lNote > 0) {
-        this._playFMLead(t, this._midiToHz(lNote), stepDur * 1.8);
+        this._playFMLead(t, this._midiToHz(lNote), stepDur * 2.1);
       }
 
-      // Brass Stabs
+      // Iconic 80s Power-Chord Synth Brass Stabs
       if (stabSteps[s]) {
-        this._playBrassStab(t, stabSteps[s], stepDur * 2.2);
+        this._playBrassStab(t, stabSteps[s], stepDur * 2.6);
       }
 
       this.nextNoteTime += stepDur;
@@ -717,30 +761,32 @@ class ArcadeAudio {
 
   _playFMBass(t, freq, dur) {
     const car = this.ctx.createOscillator();
-    const mod = this.ctx.createOscillator();
-    const modGain = this.ctx.createGain();
+    const sub = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
     const outGain = this.ctx.createGain();
 
-    car.type = 'triangle';
+    car.type = 'sawtooth';
     car.frequency.setValueAtTime(freq, t);
-    mod.type = 'sine';
-    mod.frequency.setValueAtTime(freq * 2, t);
+    sub.type = 'square';
+    sub.frequency.setValueAtTime(freq * 0.5, t);
 
-    modGain.gain.setValueAtTime(freq * 2.4, t);
-    modGain.gain.exponentialRampToValueAtTime(10, t + Math.min(0.12, dur));
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1450, t);
+    filter.frequency.exponentialRampToValueAtTime(340, t + Math.min(0.14, dur));
+    filter.Q.value = 3.2;
 
-    outGain.gain.setValueAtTime(0.42, t);
+    outGain.gain.setValueAtTime(0.36, t);
     outGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
-    mod.connect(modGain);
-    modGain.connect(car.frequency);
-    car.connect(outGain);
+    car.connect(filter);
+    sub.connect(filter);
+    filter.connect(outGain);
     outGain.connect(this.bgmGain);
 
     car.start(t);
-    mod.start(t);
+    sub.start(t);
     car.stop(t + dur + 0.02);
-    mod.stop(t + dur + 0.02);
+    sub.stop(t + dur + 0.02);
   }
 
   _playFMLead(t, freq, dur) {
@@ -750,17 +796,17 @@ class ArcadeAudio {
     const gain = this.ctx.createGain();
 
     osc1.type = 'sawtooth';
-    osc2.type = 'square';
+    osc2.type = 'sawtooth';
     osc1.frequency.setValueAtTime(freq, t);
-    osc2.frequency.setValueAtTime(freq * 1.004, t); // rich arcade detune
+    osc2.frequency.setValueAtTime(freq * 1.006, t); // 80s arena synth-guitar chorus detune
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(3400, t);
-    filter.frequency.exponentialRampToValueAtTime(1200, t + dur);
-    filter.Q.value = 2.2;
+    filter.frequency.setValueAtTime(4200, t);
+    filter.frequency.exponentialRampToValueAtTime(1400, t + dur);
+    filter.Q.value = 2.6;
 
     gain.gain.setValueAtTime(0.001, t);
-    gain.gain.linearRampToValueAtTime(0.16, t + 0.008);
+    gain.gain.linearRampToValueAtTime(0.15, t + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
     osc1.connect(filter);
@@ -777,11 +823,13 @@ class ArcadeAudio {
   _playBrassStab(t, notes, dur) {
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2400, t);
-    filter.frequency.exponentialRampToValueAtTime(650, t + dur);
+    filter.frequency.setValueAtTime(3100, t);
+    filter.frequency.exponentialRampToValueAtTime(780, t + dur);
+    filter.Q.value = 1.6;
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.09, t);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.10, t + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
     filter.connect(gain);
@@ -801,9 +849,9 @@ class ArcadeAudio {
     const o = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(150, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.08);
-    g.gain.setValueAtTime(0.55, t);
+    o.frequency.setValueAtTime(165, t);
+    o.frequency.exponentialRampToValueAtTime(44, t + 0.075);
+    g.gain.setValueAtTime(0.58, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
     o.connect(g);
     g.connect(this.bgmGain);
@@ -812,36 +860,50 @@ class ArcadeAudio {
   }
 
   _playDrumSnare(t) {
+    // Punchy 80s gated-reverb rock snare (noise burst + crisp body tone)
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
     const f = this.ctx.createBiquadFilter();
     f.type = 'bandpass';
-    f.frequency.setValueAtTime(1900, t);
-    f.Q.value = 0.8;
+    f.frequency.setValueAtTime(1750, t);
+    f.Q.value = 0.65;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.28, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    g.gain.setValueAtTime(0.32, t);
+    g.gain.setValueAtTime(0.24, t + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
     src.connect(f);
     f.connect(g);
     g.connect(this.bgmGain);
     src.start(t);
-    src.stop(t + 0.1);
+    src.stop(t + 0.15);
+
+    const body = this.ctx.createOscillator();
+    const bg = this.ctx.createGain();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(210, t);
+    body.frequency.exponentialRampToValueAtTime(115, t + 0.06);
+    bg.gain.setValueAtTime(0.22, t);
+    bg.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    body.connect(bg);
+    bg.connect(this.bgmGain);
+    body.start(t);
+    body.stop(t + 0.08);
   }
 
-  _playHiHat(t, vol = 0.04) {
+  _playHiHat(t, vol = 0.04, dur = 0.036) {
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
     const f = this.ctx.createBiquadFilter();
     f.type = 'highpass';
-    f.frequency.setValueAtTime(7500, t);
+    f.frequency.setValueAtTime(dur > 0.08 ? 5200 : 7600, t);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.032);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     src.connect(f);
     f.connect(g);
     g.connect(this.bgmGain);
     src.start(t);
-    src.stop(t + 0.036);
+    src.stop(t + dur + 0.01);
   }
 
   // ==========================================================================
