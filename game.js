@@ -137,8 +137,10 @@ class APARaiseTheStandardGame {
 
     this._bindControls();
     this._bindViewportAndLifecycle();
+    this.audio.onStateChange = () => this._syncSoundButton();
     this._syncMenus();
     this.audio.startMenuMusic();
+    this._syncSoundButton();
     this._refreshGlobalLeaderboard();
     this._lastTime = performance.now();
     this._rafId = requestAnimationFrame(this._boundLoop);
@@ -684,7 +686,20 @@ class APARaiseTheStandardGame {
     this.audio.startMenuMusic();
   }
 
+  _syncSoundButton() {
+    const btn = document.getElementById('muteToggle');
+    if (!btn) return;
+    const blocked = this.state === 'INTRO' && this.audio.isAutoplayBlocked();
+    btn.classList.toggle('needs-unlock', blocked);
+  }
+
   _toggleMute(forceState) {
+    // If browser blocked autoplay and user taps SOUND on Main Menu, start the music without muting it!
+    if (typeof forceState !== 'boolean' && !this.audio.muted && this.audio.isAutoplayBlocked()) {
+      this.audio.unlock();
+      this._syncSoundButton();
+      return;
+    }
     const next = typeof forceState === 'boolean' ? forceState : !this.audio.muted;
     this.audio.setMuted(next);
     const btn = document.getElementById('muteToggle');
@@ -693,12 +708,18 @@ class APARaiseTheStandardGame {
       btn.textContent = next ? 'MUTED' : 'SOUND';
       btn.setAttribute('aria-pressed', String(next));
     }
+    this._syncSoundButton();
   }
 
   _handlePrimaryAction(pt) {
+    const wasBlocked = this.state === 'INTRO' && this.audio.isAutoplayBlocked();
     this.audio.unlock();
+    this._syncSoundButton();
 
     if (this.state === 'INTRO') {
+      // On mobile browsers that block autoplay, a tap on the Main Menu canvas starts the music cleanly
+      // without hijacking the tap away from the Main Menu (PLAY / HOW TO PLAY buttons still work immediately)
+      if (pt && wasBlocked) return;
       this.playFromMenu();
       return;
     }

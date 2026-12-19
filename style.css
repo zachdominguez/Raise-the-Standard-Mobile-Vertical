@@ -255,6 +255,12 @@ button:focus-visible {
   border-color: #c9473e;
 }
 
+.topbar-btn.needs-unlock {
+  color: #fff6b8;
+  border-color: var(--apa-gold);
+  box-shadow: 0 2px 0 #071024, 0 0 10px rgba(255, 212, 71, 0.55);
+}
+
 .topbar-btn:active,
 .topbar-btn.is-pressed {
   transform: translateY(1px);
