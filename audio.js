@@ -29,16 +29,16 @@ class ArcadeAudio {
     this.bgmTimer = null;
     this.bgmStep = 0;
     this.nextNoteTime = 0;
-    this.bpm = 144;
+    this.bpm = 158;
     this.hurryMode = false;
 
-    // Main Menu & Rank Screen Anthem state (Top Gun-inspired 80s synth-rock!)
+    // Main Menu & Rank Screen Anthem state (1986 Danger Zone-inspired 80s synth-rock!)
     this.menuMusicDesired = false;
     this.menuMusicRunning = false;
     this.menuMusicTimer = null;
     this.menuStep = 0;
     this.nextMenuNoteTime = 0;
-    this.menuBpm = 114;
+    this.menuBpm = 157;
 
     // Airport ambience state
     this.ambienceNodes = [];
@@ -301,113 +301,132 @@ class ArcadeAudio {
   _scheduleMenuMusic() {
     if (!this.menuMusicRunning || !this.menuMusicDesired || !this.ctx) return;
     const lookahead = 0.14;
-    const stepDur = (60 / this.menuBpm) / 4; // 16th-note grid at 114 BPM
+    const stepDur = (60 / this.menuBpm) / 4; // 16th-note grid at 157 BPM (Danger Zone tempo!)
 
-    // 128-step (8-bar) soaring 80s sunset-flight-deck anthem in C Major
-    // Driving 8th-note analog bass (every 2 steps): C2 -> G1 -> A1 -> F1/G1 -> C2 -> E1/G1 -> F1 -> G1
-    const barBass = [36, 31, 33, 29, 36, 28, 29, 31];
-    // Lush 80s analog poly-synth brass/string chords on bar downbeats
-    const barChords = [
-      [48, 55, 60, 64], // Bar 0: C major
-      [43, 50, 55, 59], // Bar 1: G major
-      [45, 52, 57, 60], // Bar 2: A minor
-      [41, 48, 53, 57], // Bar 3: F major (shifts to G on beat 3)
-      [48, 55, 60, 64], // Bar 4: C major
-      [40, 47, 52, 55], // Bar 5: E minor (lifts to G on beat 3)
-      [41, 48, 53, 57], // Bar 6: F major
-      [43, 50, 55, 59], // Bar 7: G major turnaround
+    // 128-step (8-bar) 1986 "Danger Zone"-inspired driving E-minor 80s synth-rock anthem!
+    // Iconic Giorgio Moroder 8th-note pulsing synth bass ostinato (E2=40, G2=43, A2=45, B2=47, C2=36, D2=38, C3=48, D3=50)
+    const bassPattern = [
+      // Bar 0-1: Signature relentless E2 chug with G-A-E / D-E-G rock riff turnarounds
+      40, 0, 40, 0,  40, 0, 40, 0,  43, 0, 45, 0,  40, 0, 40, 0,
+      40, 0, 40, 0,  40, 0, 40, 0,  38, 0, 38, 0,  40, 0, 43, 0,
+      // Bar 2-3: Driving Em -> C -> D -> Em power climb
+      40, 0, 40, 0,  40, 0, 52, 0,  48, 0, 48, 0,  50, 0, 50, 0,
+      40, 0, 40, 0,  40, 0, 43, 0,  45, 0, 45, 0,  47, 0, 50, 0,
+      // Bar 4-5: Anthem Chorus ("Highway to the Danger Zone!" Em -> D -> C -> D)
+      40, 0, 40, 0,  40, 0, 40, 0,  38, 0, 38, 0,  38, 0, 38, 0,
+      36, 0, 36, 0,  36, 0, 36, 0,  38, 0, 38, 0,  38, 0, 40, 0,
+      // Bar 6-7: Soaring afterburner chorus climax (C -> D -> Em -> B/D turnaround)
+      48, 0, 48, 0,  48, 0, 48, 0,  50, 0, 50, 0,  50, 0, 50, 0,
+      40, 0, 40, 0,  43, 0, 45, 0,  47, 0, 45, 0,  43, 0, 38, 0,
     ];
 
-    // Iconic shimmering FM carrier-deck bell chimes (step -> [midi, durSteps])
-    const bellHits = {
-      0: [72, 12],
-      8: [79, 8],
-      16: [74, 12],
-      32: [76, 12],
-      48: [77, 8],
-      56: [79, 8],
-      64: [84, 14],
-      80: [79, 12],
-      96: [77, 12],
-      112: [79, 12],
+    // Punchy 80s synth-brass / power-chord pad hits on key accents
+    const chordStabs = {
+      0:   [[52, 59, 64], 6],  // Em5
+      6:   [[52, 59, 64], 4],  // Em5 syncopated punch
+      12:  [[55, 62, 67], 4],  // G5
+      16:  [[52, 59, 64], 6],  // Em5
+      24:  [[50, 57, 62], 4],  // D5
+      28:  [[52, 59, 64], 4],  // Em5
+      32:  [[52, 59, 64], 6],  // Em5
+      40:  [[48, 55, 60], 4],  // C5
+      44:  [[50, 57, 62], 4],  // D5
+      48:  [[52, 59, 64], 6],  // Em5
+      56:  [[57, 64, 69], 4],  // A5
+      60:  [[59, 66, 71], 4],  // B5
+      64:  [[52, 59, 64], 8],  // Chorus Em5
+      72:  [[50, 57, 62], 8],  // Chorus D5
+      80:  [[48, 55, 60], 8],  // Chorus C5
+      88:  [[50, 57, 62], 8],  // Chorus D5
+      96:  [[48, 55, 60], 8],  // Climax C5
+      104: [[50, 57, 62], 8],  // Climax D5
+      112: [[52, 59, 64], 8],  // Climax Em5
+      120: [[59, 66, 71], 4],  // Turnaround B5
+      124: [[50, 57, 62], 4],  // Turnaround D5
     };
 
-    // Soaring overdriven 80s synth-guitar anthem melody (step -> [midi, durSteps, bendFromMidi])
+    // High-energy overdriven 80s rock guitar lead (step -> [midi, durSteps, bendFromMidi])
     const guitarLead = {
-      0:   [60, 6, 58],  // C4 heroic scoop-in
-      6:   [67, 10, 65], // G4 soaring fifth hold
-      16:  [67, 4, 0],   // G4
-      20:  [69, 4, 0],   // A4
-      24:  [71, 8, 69],  // B4 triumphant bend
-      32:  [72, 8, 0],   // C5 peak
-      40:  [69, 4, 0],   // A4
-      44:  [67, 4, 0],   // G4
-      48:  [65, 8, 0],   // F4
-      56:  [67, 8, 65],  // G4 lift
-      64:  [72, 6, 70],  // C5 soaring octave hook
-      70:  [76, 10, 74], // E5 high bend hold!
-      80:  [74, 6, 0],   // D5
-      86:  [71, 6, 0],   // B4
-      92:  [74, 4, 0],   // D5
-      96:  [76, 8, 74],  // E5 emotional summit!
-      104: [72, 4, 0],   // C5
-      108: [74, 4, 0],   // D5
-      112: [79, 12, 76], // G5 arena climax bend!
-      124: [74, 4, 0],   // D5 resolve back to Bar 1
+      // Bar 0-1: Signature driving E-minor guitar riff
+      0:   [64, 3, 62],  // E4 scoop
+      4:   [67, 2, 0],   // G4
+      6:   [69, 2, 0],   // A4
+      8:   [71, 3, 69],  // B4 bend punch!
+      11:  [69, 2, 0],   // A4
+      13:  [67, 2, 0],   // G4
+      16:  [64, 4, 0],   // E4
+      22:  [62, 2, 0],   // D4
+      24:  [64, 3, 0],   // E4
+      28:  [67, 4, 65],  // G4 lift
+      // Bar 2-3: Pre-chorus climbing guitar riff
+      32:  [64, 3, 0],   // E4
+      36:  [67, 2, 0],   // G4
+      38:  [71, 2, 0],   // B4
+      40:  [72, 4, 71],  // C5
+      44:  [74, 4, 72],  // D5
+      48:  [76, 6, 74],  // E5 soaring bend!
+      56:  [74, 4, 0],   // D5
+      60:  [71, 4, 0],   // B4
+      // Bar 4-5: Unmistakable syncopated "Highway to the Danger Zone!" chorus hook
+      64:  [76, 3, 74],  // E5
+      68:  [76, 2, 0],   // E5
+      70:  [74, 2, 0],   // D5
+      72:  [71, 4, 0],   // B4
+      76:  [74, 2, 0],   // D5
+      78:  [71, 2, 0],   // B4
+      80:  [72, 4, 71],  // C5
+      84:  [71, 2, 0],   // B4
+      86:  [67, 2, 0],   // G4
+      88:  [69, 3, 0],   // A4
+      92:  [71, 4, 69],  // B4
+      // Bar 6-7: Afterburner guitar solo summit & turnaround
+      96:  [72, 3, 0],   // C5
+      100: [74, 3, 0],   // D5
+      104: [76, 4, 74],  // E5
+      108: [79, 4, 76],  // G5 high rock bend!
+      112: [76, 6, 0],   // E5 hold
+      118: [74, 2, 0],   // D5
+      120: [71, 4, 0],   // B4
+      124: [69, 2, 0],   // A4
+      126: [67, 2, 0],   // G4 -> back to E4
     };
 
     while (this.nextMenuNoteTime < this.ctx.currentTime + lookahead) {
       const s = this.menuStep % 128;
-      const bar = Math.floor(s / 16);
       const stepInBar = s % 16;
       const t = this.nextMenuNoteTime;
 
-      // 1. Pounding 80s Gated-Reverb Arena Drums
-      if (stepInBar === 0 || stepInBar === 8 || stepInBar === 10 || (bar % 2 === 1 && stepInBar === 6)) {
+      // 1. Pounding 80s Arena Rock Drums (Kick + Gated Snare + Sizzling Hi-Hat + Crash + Tom Fill)
+      if (stepInBar === 0 || stepInBar === 6 || stepInBar === 8 || stepInBar === 14) {
         this._playMenuKick(t);
       }
       if (stepInBar === 4 || stepInBar === 12) {
         this._playMenuGatedSnare(t);
       }
-      // 8th-note driving arena hi-hat
       if (stepInBar % 2 === 0) {
-        this._playMenuHiHat(t, stepInBar % 4 === 0 ? 0.08 : 0.045);
+        this._playMenuHiHat(t, stepInBar % 4 === 2 ? 0.075 : 0.042);
       }
-      // Heroic crash shimmer on bars 0 & 4
-      if (s === 0 || s === 64) {
+      if (s === 0 || s === 64 || s === 96) {
         this._playMenuCrash(t);
       }
-      // Classic 80s arena tom fill on last 2 beats of Bar 7
-      if (s === 120 || s === 122 || s === 124 || s === 126) {
-        const tomPitch = [190, 165, 138, 112][(s - 120) / 2];
+      if (s === 122 || s === 124 || s === 126) {
+        const tomPitch = [195, 160, 122][(s - 122) / 2];
         this._playMenuTom(t, tomPitch);
       }
 
-      // 2. Driving 8th-Note Analog Synth Bass
-      if (stepInBar % 2 === 0) {
-        let bNote = barBass[bar];
-        if (bar === 3 && stepInBar >= 8) bNote = 31; // F -> G push
-        if (bar === 5 && stepInBar >= 8) bNote = 31; // Em -> G push
-        if (stepInBar === 14) bNote += 12;           // Octave lift into next bar
-        this._playMenuBass(t, this._midiToHz(bNote), stepDur * 1.85);
+      // 2. Relentless Giorgio Moroder 8th-Note Synth Bass Pulse
+      const bNote = bassPattern[s];
+      if (bNote > 0) {
+        this._playMenuBass(t, this._midiToHz(bNote), stepDur * 1.8);
       }
 
-      // 3. Lush Analog Poly-Synth Brass/String Pad
-      if (stepInBar === 0) {
-        const padDur = (bar === 3 || bar === 5) ? stepDur * 8 : stepDur * 16;
-        this._playMenuPad(t, barChords[bar], padDur);
-      }
-      if ((bar === 3 || bar === 5) && stepInBar === 8) {
-        this._playMenuPad(t, [43, 50, 55, 59], stepDur * 8); // G major push
+      // 3. Punchy 80s Synth-Brass Power-Chord Stabs
+      if (chordStabs[s]) {
+        const [chord, cDur] = chordStabs[s];
+        this._playMenuPad(t, chord, stepDur * cDur);
       }
 
-      // 4. Shimmering FM Carrier-Deck Chime Bell
-      if (bellHits[s]) {
-        const [bMidi, bDur] = bellHits[s];
-        this._playMenuBell(t, this._midiToHz(bMidi), stepDur * bDur);
-      }
-
-      // 5. Soaring Overdriven 80s Synth-Guitar Hero Lead
+      // 4. Overdriven 80s Arena Electric Guitar Lead
       if (guitarLead[s]) {
         const [gMidi, gDur, bendFrom] = guitarLead[s];
         const freq = this._midiToHz(gMidi);
@@ -792,25 +811,32 @@ class ArcadeAudio {
   _playFMLead(t, freq, dur) {
     const osc1 = this.ctx.createOscillator();
     const osc2 = this.ctx.createOscillator();
+    const shaper = this.ctx.createWaveShaper();
     const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
 
     osc1.type = 'sawtooth';
     osc2.type = 'sawtooth';
     osc1.frequency.setValueAtTime(freq, t);
-    osc2.frequency.setValueAtTime(freq * 1.006, t); // 80s arena synth-guitar chorus detune
+    osc2.frequency.setValueAtTime(freq * 1.006, t); // 80s arena rock guitar chorus detune
+
+    if (this.guitarDriveCurve) {
+      shaper.curve = this.guitarDriveCurve;
+      shaper.oversample = '2x';
+    }
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(4200, t);
-    filter.frequency.exponentialRampToValueAtTime(1400, t + dur);
-    filter.Q.value = 2.6;
+    filter.frequency.setValueAtTime(3800, t);
+    filter.frequency.exponentialRampToValueAtTime(1450, t + dur);
+    filter.Q.value = 2.4;
 
     gain.gain.setValueAtTime(0.001, t);
-    gain.gain.linearRampToValueAtTime(0.15, t + 0.008);
+    gain.gain.linearRampToValueAtTime(0.14, t + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
-    osc1.connect(filter);
-    osc2.connect(filter);
+    osc1.connect(shaper);
+    osc2.connect(shaper);
+    shaper.connect(filter);
     filter.connect(gain);
     gain.connect(this.bgmGain);
 
