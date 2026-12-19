@@ -19,7 +19,7 @@ const firebaseConfig = {
 const FIREBASE_VERSION = '10.14.1';
 const COLLECTION_NAME = 'highScores';
 const MAX_NAME_LENGTH = 15;
-const TOP_LIMIT = 10;
+const TOP_LIMIT = 20;
 
 // Benign aviation & common words masked before substring checks so legitimate callsigns pass
 const SAFE_WORDS = new Set([

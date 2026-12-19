@@ -177,7 +177,7 @@ class APARaiseTheStandardGame {
     this.globalScoresError = null;
     this._renderLeaderboardList();
 
-    const res = await this.leaderboard.fetchTopScores(10);
+    const res = await this.leaderboard.fetchTopScores(20);
     this.globalScoresLoading = false;
     if (res.ok) {
       this.globalScores = res.scores;
@@ -197,7 +197,7 @@ class APARaiseTheStandardGame {
     const hiScoreEl = document.getElementById('menuHiScore');
     if (!hiScoreEl) return;
     if (this.hiScore > 0) {
-      hiScoreEl.textContent = `GLOBAL BEST ${String(this.hiScore).padStart(6, '0')}`;
+      hiScoreEl.textContent = `HIGH SCORE ${this.hiScore}`;
     } else {
       hiScoreEl.textContent = '';
     }
@@ -289,7 +289,7 @@ class APARaiseTheStandardGame {
     if (this.globalScoresLoading && this.globalScores.length === 0) {
       const status = document.createElement('div');
       status.className = 'leaderboard-status';
-      status.textContent = 'LOADING TOP 10...';
+      status.textContent = 'LOADING LEADERBOARD...';
       listEl.appendChild(status);
       return;
     }
@@ -302,42 +302,53 @@ class APARaiseTheStandardGame {
       return;
     }
 
-    if (this.globalScores.length === 0) {
-      const status = document.createElement('div');
-      status.className = 'leaderboard-status';
-      status.textContent = 'NO SCORES YET — BE #1!';
-      listEl.appendChild(status);
-      return;
-    }
+    // 2-Column Top 20 Layout: Ranks 1-10 on left, Ranks 11-20 on right
+    const colsWrap = document.createElement('div');
+    colsWrap.className = 'leaderboard-columns';
 
-    this.globalScores.forEach((entry, idx) => {
-      const row = document.createElement('div');
-      row.className = 'leaderboard-row';
-      row.setAttribute('role', 'listitem');
-      if (idx === 0) row.classList.add('is-top1');
-      else if (idx === 1) row.classList.add('is-top2');
-      else if (idx === 2) row.classList.add('is-top3');
-      if (this.submittedScoreId && entry.id === this.submittedScoreId) {
-        row.classList.add('is-mine');
+    const buildColumn = (startIdx, endIdx) => {
+      const col = document.createElement('div');
+      col.className = 'leaderboard-col';
+
+      for (let i = startIdx; i < endIdx; i++) {
+        const entry = this.globalScores[i];
+        const row = document.createElement('div');
+        row.className = 'leaderboard-row';
+        row.setAttribute('role', 'listitem');
+        if (!entry) {
+          row.classList.add('is-empty');
+        } else {
+          if (i === 0) row.classList.add('is-top1');
+          else if (i === 1) row.classList.add('is-top2');
+          else if (i === 2) row.classList.add('is-top3');
+          if (this.submittedScoreId && entry.id === this.submittedScoreId) {
+            row.classList.add('is-mine');
+          }
+        }
+
+        const rankSpan = document.createElement('span');
+        rankSpan.className = 'lb-rank';
+        rankSpan.textContent = `${i + 1}.`;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'lb-name';
+        nameSpan.textContent = entry ? entry.name : '---';
+
+        const scoreSpan = document.createElement('span');
+        scoreSpan.className = 'lb-score';
+        scoreSpan.textContent = entry ? String(entry.score) : '-';
+
+        row.appendChild(rankSpan);
+        row.appendChild(nameSpan);
+        row.appendChild(scoreSpan);
+        col.appendChild(row);
       }
+      return col;
+    };
 
-      const rankSpan = document.createElement('span');
-      rankSpan.className = 'lb-rank';
-      rankSpan.textContent = `${idx + 1}.`;
-
-      const nameSpan = document.createElement('span');
-      nameSpan.className = 'lb-name';
-      nameSpan.textContent = entry.name;
-
-      const scoreSpan = document.createElement('span');
-      scoreSpan.className = 'lb-score';
-      scoreSpan.textContent = String(entry.score).padStart(6, '0');
-
-      row.appendChild(rankSpan);
-      row.appendChild(nameSpan);
-      row.appendChild(scoreSpan);
-      listEl.appendChild(row);
-    });
+    colsWrap.appendChild(buildColumn(0, 10));
+    colsWrap.appendChild(buildColumn(10, 20));
+    listEl.appendChild(colsWrap);
   }
 
   // ==========================================================================
@@ -1927,49 +1938,36 @@ class APARaiseTheStandardGame {
 
     // Outer vertical arcade panel frame
     ctx.fillStyle = '#0c1836';
-    ctx.fillRect(10, 10, GAME_W - 20, GAME_H - 20);
+    ctx.fillRect(8, 10, GAME_W - 16, GAME_H - 20);
     ctx.strokeStyle = '#336bd6';
     ctx.lineWidth = 2;
-    ctx.strokeRect(11, 11, GAME_W - 22, GAME_H - 22);
+    ctx.strokeRect(9, 11, GAME_W - 18, GAME_H - 22);
     ctx.fillStyle = '#e32e24';
-    ctx.fillRect(12, 12, GAME_W - 24, 3);
+    ctx.fillRect(10, 12, GAME_W - 20, 3);
 
     const cx = GAME_W / 2;
     const rank = this._getAviationRank();
 
-    // 1. COMPACT RANK BADGE HEADER (y: 20..76)
-    const iconBoxW = 64;
-    const iconBoxH = 30;
-    const iconBoxX = Math.round(cx - iconBoxW / 2);
-    const iconBoxY = 20;
-    ctx.fillStyle = '#11224a';
-    ctx.fillRect(iconBoxX, iconBoxY, iconBoxW, iconBoxH);
-    ctx.strokeStyle = '#2d57a8';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(iconBoxX + 0.5, iconBoxY + 0.5, iconBoxW - 1, iconBoxH - 1);
-
-    const rankIcon = this.sprites.rankIcons && this.sprites.rankIcons[rank.id];
-    if (rankIcon) {
-      ctx.drawImage(
-        rankIcon,
-        Math.round(cx - rankIcon.width / 2),
-        Math.round(iconBoxY + (iconBoxH - rankIcon.height) / 2)
-      );
-    }
+    // 1. RANK HEADER (No icon — "RANK" directly above the earned rank!)
+    drawPixelText(ctx, 'RANK', cx, 20, {
+      scale: 1,
+      color: '#8ab8ff',
+      align: 'center',
+    });
 
     const titleScale = rank.title.length <= 15 ? 2 : 1;
-    drawPixelText(ctx, rank.title, cx, titleScale === 2 ? 56 : 60, {
+    drawPixelText(ctx, rank.title, cx, titleScale === 2 ? 32 : 35, {
       scale: titleScale,
       color: rank.color,
       outline: '#060c1c',
       align: 'center',
     });
 
-    // 2. FINAL SCORE HERO BOX (y: 78..140)
-    const boxX = 18;
-    const boxY = 78;
-    const boxW = GAME_W - 36;
-    const boxH = 62;
+    // 2. FINAL SCORE HERO BOX (y: 52..112 — no leading zeros, HIGH SCORE label!)
+    const boxX = 16;
+    const boxY = 52;
+    const boxW = GAME_W - 32;
+    const boxH = 60;
     ctx.fillStyle = '#112759';
     ctx.fillRect(boxX, boxY, boxW, boxH);
     ctx.fillStyle = '#ffd447';
@@ -1982,7 +1980,7 @@ class APARaiseTheStandardGame {
       align: 'center',
     });
 
-    drawPixelText(ctx, String(this.score).padStart(6, '0'), cx, boxY + 19, {
+    drawPixelText(ctx, String(this.score), cx, boxY + 18, {
       scale: 3,
       color: '#ffffff',
       outline: '#070e21',
@@ -1992,7 +1990,7 @@ class APARaiseTheStandardGame {
 
     if (this.newHiScore) {
       if (Math.floor(this.nowSec * 3.5) % 2 === 0) {
-        drawPixelText(ctx, 'NEW GLOBAL RECORD!', cx, boxY + 46, {
+        drawPixelText(ctx, 'NEW HIGH SCORE!', cx, boxY + 45, {
           scale: 1,
           color: '#3dff7c',
           outline: '#052414',
@@ -2000,35 +1998,31 @@ class APARaiseTheStandardGame {
         });
       }
     } else if (this.hiScore > 0) {
-      drawPixelText(ctx, `GLOBAL BEST: ${String(this.hiScore).padStart(6, '0')}`, cx, boxY + 46, {
+      drawPixelText(ctx, `HIGH SCORE: ${this.hiScore}`, cx, boxY + 45, {
         scale: 1,
         color: '#ffd447',
         align: 'center',
       });
     }
 
-    // 3. ULTRA-COMPACT 2-ROW MISSION TALLY (y: 146..184)
+    // 3. 4-ROW MISSION STATS (y: 118..182 — PILOTS HIT, TRAVELERS HIT, STREAKS, green ACCURACY, no MAX)
     const acc = this.throwsTotal > 0 ? Math.round((this.pilotsHit / this.throwsTotal) * 100) : 0;
     const statRows = [
-      {
-        left:  { label: `PILOTS ${this.pilotsHit}`, col: '#6eff8e' },
-        right: { label: `TRAV ${this.travelersHit} (-${this.travelersHit * 150})`, col: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
-      },
-      {
-        left:  { label: `BONUS +${this.rtsBonuses * 250}`, col: '#ffd447' },
-        right: { label: `ACC ${acc}% MAX ${this.bestStreak}`, col: '#78d4ff' },
-      },
+      { label: 'PILOTS HIT',    labelCol: '#cfe0fa', val: `x ${this.pilotsHit}`,    valCol: '#6eff8e' },
+      { label: 'TRAVELERS HIT', labelCol: '#cfe0fa', val: `x ${this.travelersHit}`, valCol: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
+      { label: 'STREAKS',       labelCol: '#cfe0fa', val: `x ${this.rtsBonuses}`,   valCol: '#ffd447' },
+      { label: 'ACCURACY',      labelCol: '#3dff7c', val: `${acc}%`,                valCol: '#3dff7c' },
     ];
 
     for (let i = 0; i < statRows.length; i++) {
-      const ry = 148 + i * 18;
+      const ry = 121 + i * 16;
       ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.52)' : 'rgba(12, 26, 58, 0.52)';
-      ctx.fillRect(18, ry - 3, GAME_W - 36, 15);
-      drawPixelText(ctx, statRows[i].left.label, 24, ry, { scale: 1, color: statRows[i].left.col });
-      drawPixelText(ctx, statRows[i].right.label, GAME_W - 24, ry, { scale: 1, color: statRows[i].right.col, align: 'right' });
+      ctx.fillRect(16, ry - 3, GAME_W - 32, 14);
+      drawPixelText(ctx, statRows[i].label, 22, ry, { scale: 1, color: statRows[i].labelCol });
+      drawPixelText(ctx, statRows[i].val, GAME_W - 22, ry, { scale: 1, color: statRows[i].valCol, align: 'right' });
     }
 
-    // Lower zone (y: 192..526) hosts HTML Score Submission Form, Global Top 10 Leaderboard & PLAY AGAIN / MENU buttons!
+    // Lower zone (y: 196..526) hosts HTML Name Submission Form, Lowered 2-Column Top 20 LEADERBOARD & PLAY AGAIN / MENU buttons!
   }
 }
 
