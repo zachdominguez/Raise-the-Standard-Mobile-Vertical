@@ -10,7 +10,7 @@
   <title>Raise the Standard: Lanyard Launch</title>
   <meta name="description" content="Play Raise the Standard: Lanyard Launch — a full-screen vertical 1-hand retro arcade game." />
   <link rel="preload" as="image" href="menu_pilot.png?v=1" />
-  <link rel="stylesheet" href="style.css?v=16" />
+  <link rel="stylesheet" href="style.css?v=17" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='10,0 100,49 9,100 75.5,49' fill='%23ec1c24'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -41,6 +41,11 @@
             <div class="menu-meta-row" id="menuHiScore" aria-live="polite"></div>
           </div>
 
+          <!-- Shaded Entry Overlay Over Intro Screen (Blinking "TAP TO PLAY" + Audio Unlock) -->
+          <div class="tap-to-play-overlay" id="tapToPlayOverlay" role="button" tabindex="0" aria-label="Tap to Play">
+            <div class="tap-to-play-text">TAP TO PLAY</div>
+          </div>
+
           <!-- Animated Explainer Back Arrow & Next Arrow / Start Game Controls -->
           <div class="explainer-overlay hidden" id="explainerOverlay" role="region" aria-label="How To Play Controls">
             <div class="explainer-footer-label hidden" id="explainerFooterLabel">HOW TO PLAY</div>
@@ -61,9 +66,10 @@
             </div>
           </div>
 
-          <!-- Vertical Results Overlay: Name Submission + Global Top 10 Leaderboard + Actions -->
+          <!-- Vertical Results Overlay: High Score Banner + Name Submission + Lowered 2-Column Top 20 Leaderboard + Actions -->
           <div class="results-menu-overlay hidden" id="resultsMenuOverlay" role="region" aria-label="Round Finished Leaderboard and Actions">
             <form id="scoreSubmitForm" class="score-submit-form" novalidate>
+              <div id="highScoreBanner" class="high-score-banner hidden" aria-live="polite">HIGH SCORE!</div>
               <div class="score-submit-row" id="scoreSubmitRow">
                 <input
                   id="playerNameInput"
@@ -103,6 +109,6 @@
   <script src="entities.js?v=15"></script>
   <script src="intro.js?v=37"></script>
   <script src="leaderboard.js?v=2"></script>
-  <script src="game.js?v=31"></script>
+  <script src="game.js?v=32"></script>
 </body>
 </html>

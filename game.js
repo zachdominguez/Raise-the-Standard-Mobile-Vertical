@@ -63,6 +63,7 @@ class APARaiseTheStandardGame {
     this.scoreSubmitted = false;
     this.isSubmittingScore = false;
     this.hasSeenExplainer = false;
+    this.introGateDismissed = false;
 
     // Game State: 'INTRO' | 'EXPLAINER' | 'READY' | 'PLAYING' | 'TIMEUP' | 'RESULTS'
     this.state = 'INTRO';
@@ -186,12 +187,18 @@ class APARaiseTheStandardGame {
       this.globalScoresLoaded = true;
       this.globalScoresError = null;
       this.hiScore = res.scores.length > 0 ? res.scores[0].score : 0;
+      if ((this.state === 'TIMEUP' || this.state === 'RESULTS') && !this.scoreSubmitted) {
+        this.newHiScore = this.score > 0 && this.score > this.hiScore;
+      }
     } else {
       this.globalScoresLoaded = false;
       this.globalScoresError = res.error || 'Leaderboard unavailable right now.';
     }
 
     this._updateMenuBestDisplay();
+    if (this.state === 'RESULTS') {
+      this._syncScoreSubmissionUI();
+    }
     this._renderLeaderboardList();
   }
 
@@ -216,13 +223,18 @@ class APARaiseTheStandardGame {
 
   _syncScoreSubmissionUI() {
     const form = document.getElementById('scoreSubmitForm');
+    const hiBanner = document.getElementById('highScoreBanner');
     const row = document.getElementById('scoreSubmitRow');
     const input = document.getElementById('playerNameInput');
     const submitBtn = document.getElementById('btnSubmitScore');
     if (!form || !row) return;
 
     const canSubmit = this.score > 0;
-    form.classList.toggle('hidden', !canSubmit && !this.scoreSubmitted);
+    const showHighScore = Boolean(this.newHiScore && this.score > 0);
+    if (hiBanner) {
+      hiBanner.classList.toggle('hidden', !showHighScore);
+    }
+    form.classList.toggle('hidden', !canSubmit && !this.scoreSubmitted && !showHighScore);
     row.classList.toggle('hidden', !canSubmit || this.scoreSubmitted);
 
     if (input) {
@@ -547,6 +559,26 @@ class APARaiseTheStandardGame {
       });
     }
 
+    const tapToPlayOverlay = document.getElementById('tapToPlayOverlay');
+    if (tapToPlayOverlay) {
+      const dismissFromEvent = (e) => {
+        if (e.type === 'pointerdown' && e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this._dismissIntroGate();
+      };
+      tapToPlayOverlay.addEventListener('touchstart', dismissFromEvent, { passive: false });
+      tapToPlayOverlay.addEventListener('pointerdown', dismissFromEvent);
+      tapToPlayOverlay.addEventListener('click', dismissFromEvent);
+      tapToPlayOverlay.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          this._dismissIntroGate();
+        }
+      });
+    }
+
     if (btnStartGame) {
       btnStartGame.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -602,6 +634,15 @@ class APARaiseTheStandardGame {
     }
   }
 
+  _dismissIntroGate() {
+    if (this.introGateDismissed) return;
+    this.introGateDismissed = true;
+    this.audio.unlock();
+    this.audio.startMenuMusic();
+    this._syncMenus();
+    this._syncSoundButton();
+  }
+
   _syncExplainerButton() {
     const btn = document.getElementById('btnSkipExplainer');
     const footerLabel = document.getElementById('explainerFooterLabel');
@@ -620,6 +661,7 @@ class APARaiseTheStandardGame {
 
   _syncMenus() {
     const startMenu = document.getElementById('startMenuOverlay');
+    const tapToPlayOverlay = document.getElementById('tapToPlayOverlay');
     const explainerOverlay = document.getElementById('explainerOverlay');
     const resultsMenu = document.getElementById('resultsMenuOverlay');
     const menuBtn = document.getElementById('menuToggle');
@@ -631,6 +673,9 @@ class APARaiseTheStandardGame {
     this._updateMenuBestDisplay();
     if (startMenu) {
       startMenu.classList.toggle('hidden', this.state !== 'INTRO');
+    }
+    if (tapToPlayOverlay) {
+      tapToPlayOverlay.classList.toggle('hidden', this.introGateDismissed || this.state !== 'INTRO');
     }
     if (explainerOverlay) {
       explainerOverlay.classList.toggle('hidden', this.state !== 'EXPLAINER');
@@ -654,6 +699,7 @@ class APARaiseTheStandardGame {
   }
 
   playFromMenu() {
+    this.introGateDismissed = true;
     this.audio.unlock();
     if (!this.hasSeenExplainer) {
       this.startExplainer();
@@ -663,6 +709,7 @@ class APARaiseTheStandardGame {
   }
 
   startExplainer() {
+    this.introGateDismissed = true;
     this.audio.unlock();
     this.audio.stopBGM();
     this.audio.stopMenuMusic();
@@ -712,6 +759,11 @@ class APARaiseTheStandardGame {
   }
 
   _handlePrimaryAction(pt) {
+    if (this.state === 'INTRO' && !this.introGateDismissed) {
+      this._dismissIntroGate();
+      return;
+    }
+
     const wasBlocked = this.state === 'INTRO' && this.audio.isAutoplayBlocked();
     this.audio.unlock();
     this._syncSoundButton();
@@ -1969,26 +2021,25 @@ class APARaiseTheStandardGame {
     const cx = GAME_W / 2;
     const rank = this._getAviationRank();
 
-    // 1. RANK HEADER (No icon — "RANK" directly above the earned rank!)
+    // 1. RANK HEADER (No icon — "RANK" directly above the earned rank, full scale-2 for all ranks including TURBULENCE DODGER!)
     drawPixelText(ctx, 'RANK', cx, 20, {
       scale: 1,
       color: '#8ab8ff',
       align: 'center',
     });
 
-    const titleScale = rank.title.length <= 15 ? 2 : 1;
-    drawPixelText(ctx, rank.title, cx, titleScale === 2 ? 32 : 35, {
-      scale: titleScale,
+    drawPixelText(ctx, rank.title, cx, 31, {
+      scale: 2,
       color: rank.color,
       outline: '#060c1c',
       align: 'center',
     });
 
-    // 2. FINAL SCORE HERO BOX (y: 52..112 — no leading zeros, HIGH SCORE label!)
+    // 2. FINAL SCORE HERO BOX (y: 51..95 — no leading zeros, no High Score line underneath)
     const boxX = 16;
-    const boxY = 52;
+    const boxY = 51;
     const boxW = GAME_W - 32;
-    const boxH = 60;
+    const boxH = 44;
     ctx.fillStyle = '#112759';
     ctx.fillRect(boxX, boxY, boxW, boxH);
     ctx.fillStyle = '#ffd447';
@@ -2001,7 +2052,7 @@ class APARaiseTheStandardGame {
       align: 'center',
     });
 
-    drawPixelText(ctx, String(this.score), cx, boxY + 18, {
+    drawPixelText(ctx, String(this.score), cx, boxY + 17, {
       scale: 3,
       color: '#ffffff',
       outline: '#070e21',
@@ -2009,24 +2060,7 @@ class APARaiseTheStandardGame {
       align: 'center',
     });
 
-    if (this.newHiScore) {
-      if (Math.floor(this.nowSec * 3.5) % 2 === 0) {
-        drawPixelText(ctx, 'NEW HIGH SCORE!', cx, boxY + 45, {
-          scale: 1,
-          color: '#3dff7c',
-          outline: '#052414',
-          align: 'center',
-        });
-      }
-    } else if (this.hiScore > 0) {
-      drawPixelText(ctx, `HIGH SCORE: ${this.hiScore}`, cx, boxY + 45, {
-        scale: 1,
-        color: '#ffd447',
-        align: 'center',
-      });
-    }
-
-    // 3. 4-ROW MISSION STATS (y: 118..182 — PILOTS HIT, TRAVELERS HIT, STREAKS, green ACCURACY, no MAX)
+    // 3. 4-ROW MISSION STATS (y: 101..163 — PILOTS HIT, TRAVELERS HIT, STREAKS, green ACCURACY)
     const acc = this.throwsTotal > 0 ? Math.round((this.pilotsHit / this.throwsTotal) * 100) : 0;
     const statRows = [
       { label: 'PILOTS HIT',    labelCol: '#cfe0fa', val: `x ${this.pilotsHit}`,    valCol: '#6eff8e' },
@@ -2036,14 +2070,14 @@ class APARaiseTheStandardGame {
     ];
 
     for (let i = 0; i < statRows.length; i++) {
-      const ry = 121 + i * 16;
+      const ry = 104 + i * 16;
       ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.52)' : 'rgba(12, 26, 58, 0.52)';
       ctx.fillRect(16, ry - 3, GAME_W - 32, 14);
       drawPixelText(ctx, statRows[i].label, 22, ry, { scale: 1, color: statRows[i].labelCol });
       drawPixelText(ctx, statRows[i].val, GAME_W - 22, ry, { scale: 1, color: statRows[i].valCol, align: 'right' });
     }
 
-    // Lower zone (y: 196..526) hosts HTML Name Submission Form, Lowered 2-Column Top 20 LEADERBOARD & PLAY AGAIN / MENU buttons!
+    // Lower zone (y: 177..526) hosts red HIGH SCORE! banner (if earned), Name Submission Form, Lowered Tight-Fit Top 20 LEADERBOARD & PLAY AGAIN / MENU buttons!
   }
 }
 
