@@ -2121,91 +2121,41 @@ class APARaiseTheStandardGame {
     const cx = GAME_W / 2;
     const rank = this._getAviationRank();
 
-    // 1. RANK HEADER (No icon — "RANK" directly above the earned rank, full scale-2 for all ranks including TURBULENCE DODGER!)
-    drawPixelText(ctx, 'RANK', cx, 20, {
+    // 1. RANK HEADER -> RANK PORTRAIT IMAGE -> RANK TITLE (Uses upper zone cleanly with zero wasted space!)
+    drawPixelText(ctx, 'RANK', cx, 18, {
       scale: 1,
       color: '#8ab8ff',
       align: 'center',
     });
 
-    drawPixelText(ctx, rank.title, cx, 32, {
+    // Crisp pixel-art rank portrait directly between "RANK" and the rank title (clear of top-left STATS button!)
+    const portrait =
+      (this.sprites.rankPortraits && this.sprites.rankPortraits[rank.id]) ||
+      (this.sprites.rankIcons && this.sprites.rankIcons[rank.id]);
+    const imgW = 92;
+    const imgH = 60;
+    const imgX = Math.round(cx - imgW / 2);
+    const imgY = 29;
+
+    ctx.fillStyle = '#050b1c';
+    ctx.fillRect(imgX - 2, imgY - 2, imgW + 4, imgH + 4);
+    if (portrait) {
+      ctx.drawImage(portrait, imgX, imgY, imgW, imgH);
+    }
+    ctx.strokeStyle = rank.color;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(imgX - 1.5, imgY - 1.5, imgW + 3, imgH + 3);
+
+    drawPixelText(ctx, rank.title, cx, 95, {
       scale: 2,
       color: rank.color,
       outline: '#060c1c',
       align: 'center',
     });
 
-    // 2. FINAL SCORE HERO BOX (y: 52..96 — no leading zeros, no High Score line underneath)
+    // 2. FINAL SCORE HERO BOX (y: 114..156 — no leading zeros, no High Score line underneath)
     const boxX = 16;
-    const boxY = 52;
-    const boxW = GAME_W - 32;
-    const boxH = 44;
-    ctx.fillStyle = '#112759';
-    ctx.fillRect(boxX, boxY, boxW, boxH);
-    ctx.fillStyle = '#ffd447';
-    ctx.fillRect(boxX, boxY, boxW, 2);
-    ctx.fillRect(boxX, boxY + boxH - 2, boxW, 2);
-
-    drawPixelText(ctx, 'FINAL SCORE', cx, boxY + 6, {
-      scale: 1,
-      color: '#8cc4ff',
-      align: 'center',
-    });
-
-    drawPixelText(ctx, String(this.score), cx, boxY + 17, {
-      scale: 3,
-      color: '#ffffff',
-      outline: '#070e21',
-      shadow: '#040814',
-      align: 'center',
-    });
-
-    // 3. 4-ROW MISSION STATS (y: 102..164 — PILOTS HIT, TRAVELERS HIT, STREAKS, green ACCURACY)
-    const acc = this.throwsTotal > 0 ? Math.round((this.pilotsHit / this.throwsTotal) * 100) : 0;
-    const statRows = [
-      { label: 'PILOTS HIT',    labelCol: '#cfe0fa', val: `x ${this.pilotsHit}`,    valCol: '#6eff8e' },
-      { label: 'TRAVELERS HIT', labelCol: '#cfe0fa', val: `x ${this.travelersHit}`, valCol: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
-      { label: 'STREAKS',       labelCol: '#cfe0fa', val: `x ${this.rtsBonuses}`,   valCol: '#ffd447' },
-      { label: 'ACCURACY',      labelCol: '#3dff7c', val: `${acc}%`,                valCol: '#3dff7c' },
-    ];
-
-    for (let i = 0; i < statRows.length; i++) {
-      const ry = 105 + i * 16;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.52)' : 'rgba(12, 26, 58, 0.52)';
-      ctx.fillRect(16, ry - 3, GAME_W - 32, 14);
-      drawPixelText(ctx, statRows[i].label, 22, ry, { scale: 1, color: statRows[i].labelCol });
-      drawPixelText(ctx, statRows[i].val, GAME_W - 22, ry, { scale: 1, color: statRows[i].valCol, align: 'right' });
-    }
-
-    // Lower zone (y: 177..526) hosts red HIGH SCORE! banner (if earned), Name Submission Form, Lowered Tight-Fit Top 20 LEADERBOARD & PLAY AGAIN / MENU buttons!
-  }
-
-  _renderAlternateResultsScreen(ctx) {
-    ctx.fillStyle = 'rgba(5, 10, 24, 0.92)';
-    ctx.fillRect(0, 0, GAME_W, GAME_H);
-
-    // Outer vertical arcade panel frame
-    ctx.fillStyle = '#0c1836';
-    ctx.fillRect(8, 10, GAME_W - 16, GAME_H - 20);
-    ctx.strokeStyle = '#336bd6';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(9, 11, GAME_W - 18, GAME_H - 22);
-    ctx.fillStyle = '#e32e24';
-    ctx.fillRect(10, 12, GAME_W - 20, 3);
-
-    const cx = GAME_W / 2;
-    const rank = this._getAviationRank();
-
-    // Subtle top subtitle centered cleanly (clear of top-left BACK button when online)
-    drawPixelText(ctx, 'MISSION STATS', cx, 20, {
-      scale: 1,
-      color: '#8ab8ff',
-      align: 'center',
-    });
-
-    // 1. FINAL SCORE HERO BOX (y: 32..74 — no High Score line underneath)
-    const boxX = 16;
-    const boxY = 32;
+    const boxY = 114;
     const boxW = GAME_W - 32;
     const boxH = 42;
     ctx.fillStyle = '#112759';
@@ -2228,12 +2178,80 @@ class APARaiseTheStandardGame {
       align: 'center',
     });
 
+    // 3. 4-ROW MISSION STATS (y: 161..220 — PILOTS HIT, TRAVELERS HIT, STREAKS, green ACCURACY)
+    const acc = this.throwsTotal > 0 ? Math.round((this.pilotsHit / this.throwsTotal) * 100) : 0;
+    const statRows = [
+      { label: 'PILOTS HIT',    labelCol: '#cfe0fa', val: `x ${this.pilotsHit}`,    valCol: '#6eff8e' },
+      { label: 'TRAVELERS HIT', labelCol: '#cfe0fa', val: `x ${this.travelersHit}`, valCol: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
+      { label: 'STREAKS',       labelCol: '#cfe0fa', val: `x ${this.rtsBonuses}`,   valCol: '#ffd447' },
+      { label: 'ACCURACY',      labelCol: '#3dff7c', val: `${acc}%`,                valCol: '#3dff7c' },
+    ];
+
+    for (let i = 0; i < statRows.length; i++) {
+      const ry = 164 + i * 15;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.52)' : 'rgba(12, 26, 58, 0.52)';
+      ctx.fillRect(16, ry - 3, GAME_W - 32, 13);
+      drawPixelText(ctx, statRows[i].label, 22, ry, { scale: 1, color: statRows[i].labelCol });
+      drawPixelText(ctx, statRows[i].val, GAME_W - 22, ry, { scale: 1, color: statRows[i].valCol, align: 'right' });
+    }
+
+    // Lower zone (y: 226..527) tightly hosts red HIGH SCORE! banner (if earned), Name Submission Form, Top 20 LEADERBOARD & PLAY AGAIN / MENU buttons!
+  }
+
+  _renderAlternateResultsScreen(ctx) {
+    ctx.fillStyle = 'rgba(5, 10, 24, 0.92)';
+    ctx.fillRect(0, 0, GAME_W, GAME_H);
+
+    // Outer vertical arcade panel frame
+    ctx.fillStyle = '#0c1836';
+    ctx.fillRect(8, 10, GAME_W - 16, GAME_H - 20);
+    ctx.strokeStyle = '#336bd6';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(9, 11, GAME_W - 18, GAME_H - 22);
+    ctx.fillStyle = '#e32e24';
+    ctx.fillRect(10, 12, GAME_W - 20, 3);
+
+    const cx = GAME_W / 2;
+    const rank = this._getAviationRank();
+
+    // Subtle top subtitle centered cleanly (clear of top-left BACK button when online)
+    drawPixelText(ctx, 'MISSION STATS', cx, 19, {
+      scale: 1,
+      color: '#8ab8ff',
+      align: 'center',
+    });
+
+    // 1. FINAL SCORE HERO BOX (y: 31..75 — no High Score line underneath)
+    const boxX = 16;
+    const boxY = 31;
+    const boxW = GAME_W - 32;
+    const boxH = 44;
+    ctx.fillStyle = '#112759';
+    ctx.fillRect(boxX, boxY, boxW, boxH);
+    ctx.fillStyle = '#ffd447';
+    ctx.fillRect(boxX, boxY, boxW, 2);
+    ctx.fillRect(boxX, boxY + boxH - 2, boxW, 2);
+
+    drawPixelText(ctx, 'FINAL SCORE', cx, boxY + 6, {
+      scale: 1,
+      color: '#8cc4ff',
+      align: 'center',
+    });
+
+    drawPixelText(ctx, String(this.score), cx, boxY + 17, {
+      scale: 3,
+      color: '#ffffff',
+      outline: '#070e21',
+      shadow: '#040814',
+      align: 'center',
+    });
+
     // 2. FRAMED RANK SHOWCASE CARD (Replaces Leaderboard & Name Submission when offline or on STATS view!)
-    //    Header: "RANK" -> Rank Portrait Image -> Rank Name directly below
+    //    Header: "RANK" -> Large Rank Portrait Image -> Rank Name directly below
     const cardX = 16;
-    const cardY = 80;
+    const cardY = 81;
     const cardW = GAME_W - 32;
-    const cardH = 140;
+    const cardH = 152;
 
     ctx.fillStyle = '#081229';
     ctx.fillRect(cardX, cardY, cardW, cardH);
@@ -2252,14 +2270,14 @@ class APARaiseTheStandardGame {
       align: 'center',
     });
 
-    // Rank Illustration Image (104x68 pixel-art portrait drawn crisply at 120x78)
+    // Rank Illustration Image (104x68 pixel-art portrait drawn crisply at 132x86)
     const portrait =
       (this.sprites.rankPortraits && this.sprites.rankPortraits[rank.id]) ||
       (this.sprites.rankIcons && this.sprites.rankIcons[rank.id]);
-    const imgW = 120;
-    const imgH = 78;
+    const imgW = 132;
+    const imgH = 86;
     const imgX = Math.round(cx - imgW / 2);
-    const imgY = cardY + 27;
+    const imgY = cardY + 28;
 
     ctx.fillStyle = '#050b1c';
     ctx.fillRect(imgX - 2, imgY - 2, imgW + 4, imgH + 4);
@@ -2271,7 +2289,7 @@ class APARaiseTheStandardGame {
     ctx.strokeRect(imgX - 1.5, imgY - 1.5, imgW + 3, imgH + 3);
 
     // Rank Name directly under the rank image (full scale-2 for every rank including TURBULENCE DODGER!)
-    drawPixelText(ctx, rank.title, cx, cardY + 114, {
+    drawPixelText(ctx, rank.title, cx, cardY + 124, {
       scale: 2,
       color: rank.color,
       outline: '#060c1c',
@@ -2289,18 +2307,18 @@ class APARaiseTheStandardGame {
     ];
 
     for (let i = 0; i < coreRows.length; i++) {
-      const ry = 229 + i * 17;
+      const ry = 244 + i * 18;
       ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.54)' : 'rgba(12, 26, 58, 0.54)';
-      ctx.fillRect(16, ry - 3, GAME_W - 32, 15);
-      drawPixelText(ctx, coreRows[i].label, 22, ry, { scale: 1, color: coreRows[i].labelCol });
-      drawPixelText(ctx, coreRows[i].val, GAME_W - 22, ry, { scale: 1, color: coreRows[i].valCol, align: 'right' });
+      ctx.fillRect(16, ry - 3, GAME_W - 32, 16);
+      drawPixelText(ctx, coreRows[i].label, 22, ry + 1, { scale: 1, color: coreRows[i].labelCol });
+      drawPixelText(ctx, coreRows[i].val, GAME_W - 22, ry + 1, { scale: 1, color: coreRows[i].valCol, align: 'right' });
     }
 
     // Sub-header for Pilot Distance Breakdown
     ctx.fillStyle = '#1d3b7a';
-    ctx.fillRect(16, 319, 44, 1);
-    ctx.fillRect(GAME_W - 60, 319, 44, 1);
-    drawPixelText(ctx, 'PILOT DISTANCES', cx, 316, {
+    ctx.fillRect(16, 340, 44, 1);
+    ctx.fillRect(GAME_W - 60, 340, 44, 1);
+    drawPixelText(ctx, 'PILOT DISTANCES', cx, 337, {
       scale: 1,
       color: '#ffd447',
       align: 'center',
@@ -2315,14 +2333,14 @@ class APARaiseTheStandardGame {
     ];
 
     for (let i = 0; i < distRows.length; i++) {
-      const ry = 331 + i * 17;
+      const ry = 353 + i * 18;
       ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.54)' : 'rgba(12, 26, 58, 0.54)';
-      ctx.fillRect(16, ry - 3, GAME_W - 32, 15);
-      drawPixelText(ctx, distRows[i].label, 22, ry, { scale: 1, color: distRows[i].labelCol });
-      drawPixelText(ctx, distRows[i].val, GAME_W - 22, ry, { scale: 1, color: distRows[i].valCol, align: 'right' });
+      ctx.fillRect(16, ry - 3, GAME_W - 32, 16);
+      drawPixelText(ctx, distRows[i].label, 22, ry + 1, { scale: 1, color: distRows[i].labelCol });
+      drawPixelText(ctx, distRows[i].val, GAME_W - 22, ry + 1, { scale: 1, color: distRows[i].valCol, align: 'right' });
     }
 
-    // Bottom zone (y: 446..526) hosts PLAY AGAIN and MENU buttons cleanly with zero overlap!
+    // Bottom zone (y: 446..527) hosts PLAY AGAIN and MENU buttons cleanly with zero overlap!
   }
 }
 
