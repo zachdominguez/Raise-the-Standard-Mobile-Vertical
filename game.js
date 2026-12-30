@@ -58,6 +58,9 @@ class APARaiseTheStandardGame {
     this.globalScoresLoading = false;
     this.globalScoresLoaded = false;
     this.globalScoresError = null;
+    this.firebaseReachable = null; // null = loading, true = reachable, false = unreachable
+    this.resultsView = 'leaderboard'; // 'leaderboard' | 'stats'
+    this.userChoseStatsView = false;
     this.hiScore = 0;
     this.submittedScoreId = null;
     this.scoreSubmitted = false;
@@ -75,10 +78,14 @@ class APARaiseTheStandardGame {
     this.timeLeft = ROUND_DURATION;
     this.streak = 0;
     this.streakPips = 0;
+    this.streakFullFlashTimer = 0;
+    this._lastRtsVoiceTime = -10;
     this.bestStreak = 0;
     this.pilotsHit = 0;
     this.pilotPoints = 0;
+    this.pilotHitsByTier = { far175: 0, far125: 0, mid100: 0, near50: 0 };
     this.travelersHit = 0;
+    this.itemsDamaged = 0;
     this.rtsBonuses = 0;
     this.throwsTotal = 0;
     this.newHiScore = false;
@@ -164,15 +171,25 @@ class APARaiseTheStandardGame {
   }
 
   // ==========================================================================
-  // GLOBAL FIREBASE FIRESTORE TOP 10 LEADERBOARD (NO LOCALSTORAGE)
+  // GLOBAL FIREBASE FIRESTORE TOP 20 LEADERBOARD (WITH OFFLINE RANK/STATS FALLBACK)
   // ==========================================================================
+
+  _isUsingAltStatsView() {
+    return this.resultsView === 'stats' || this.firebaseReachable === false;
+  }
 
   async _refreshGlobalLeaderboard() {
     if (!this.leaderboard) {
       this.globalScoresLoading = false;
       this.globalScoresLoaded = false;
+      this.firebaseReachable = false;
       this.globalScoresError = 'Leaderboard unavailable right now.';
-      this._renderLeaderboardList();
+      if (this.state === 'RESULTS') {
+        this.resultsView = 'stats';
+        this._syncMenus();
+      } else {
+        this._renderLeaderboardList();
+      }
       return;
     }
 
@@ -185,21 +202,30 @@ class APARaiseTheStandardGame {
     if (res.ok) {
       this.globalScores = res.scores;
       this.globalScoresLoaded = true;
+      this.firebaseReachable = true;
       this.globalScoresError = null;
       this.hiScore = res.scores.length > 0 ? res.scores[0].score : 0;
       if ((this.state === 'TIMEUP' || this.state === 'RESULTS') && !this.scoreSubmitted) {
         this.newHiScore = this.score > 0 && this.score > this.hiScore;
       }
+      if (this.state === 'RESULTS' && !this.userChoseStatsView) {
+        this.resultsView = 'leaderboard';
+      }
     } else {
       this.globalScoresLoaded = false;
+      this.firebaseReachable = false;
       this.globalScoresError = res.error || 'Leaderboard unavailable right now.';
+      if (this.state === 'RESULTS') {
+        this.resultsView = 'stats';
+      }
     }
 
     this._updateMenuBestDisplay();
     if (this.state === 'RESULTS') {
-      this._syncScoreSubmissionUI();
+      this._syncMenus();
+    } else {
+      this._renderLeaderboardList();
     }
-    this._renderLeaderboardList();
   }
 
   _updateMenuBestDisplay() {
@@ -228,6 +254,12 @@ class APARaiseTheStandardGame {
     const input = document.getElementById('playerNameInput');
     const submitBtn = document.getElementById('btnSubmitScore');
     if (!form || !row) return;
+
+    if (this._isUsingAltStatsView()) {
+      form.classList.add('hidden');
+      if (hiBanner) hiBanner.classList.add('hidden');
+      return;
+    }
 
     const canSubmit = this.score > 0;
     const showHighScore = Boolean(this.newHiScore && this.score > 0);
@@ -632,6 +664,19 @@ class APARaiseTheStandardGame {
         this.returnToMenu();
       });
     }
+    const btnResultsStats = document.getElementById('btnResultsStats');
+    if (btnResultsStats) {
+      btnResultsStats.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.audio.unlock();
+        if (this.state !== 'RESULTS' || this.firebaseReachable === false) return;
+        const switchingToStats = !this._isUsingAltStatsView();
+        this.resultsView = switchingToStats ? 'stats' : 'leaderboard';
+        this.userChoseStatsView = switchingToStats;
+        this.audio.playTallyTick();
+        this._syncMenus();
+      });
+    }
   }
 
   _dismissIntroGate() {
@@ -664,8 +709,12 @@ class APARaiseTheStandardGame {
     const tapToPlayOverlay = document.getElementById('tapToPlayOverlay');
     const explainerOverlay = document.getElementById('explainerOverlay');
     const resultsMenu = document.getElementById('resultsMenuOverlay');
+    const leaderboardPanel = document.getElementById('leaderboardPanel');
+    const resultsStatsBtn = document.getElementById('btnResultsStats');
     const menuBtn = document.getElementById('menuToggle');
     const muteBtn = document.getElementById('muteToggle');
+    const isResults = this.state === 'RESULTS';
+    const isAltStats = isResults && this._isUsingAltStatsView();
 
     if (this.cabinetEl) {
       this.cabinetEl.dataset.state = this.state;
@@ -681,7 +730,20 @@ class APARaiseTheStandardGame {
       explainerOverlay.classList.toggle('hidden', this.state !== 'EXPLAINER');
     }
     if (resultsMenu) {
-      resultsMenu.classList.toggle('hidden', this.state !== 'RESULTS');
+      resultsMenu.classList.toggle('hidden', !isResults);
+      resultsMenu.classList.toggle('is-alt-stats', isAltStats);
+    }
+    if (leaderboardPanel) {
+      leaderboardPanel.classList.toggle('hidden', !isResults || isAltStats);
+    }
+    if (resultsStatsBtn) {
+      const showStatsToggle = isResults && this.firebaseReachable !== false;
+      resultsStatsBtn.classList.toggle('hidden', !showStatsToggle);
+      resultsStatsBtn.textContent = isAltStats ? 'BACK' : 'STATS';
+      resultsStatsBtn.setAttribute(
+        'aria-label',
+        isAltStats ? 'Back to Global Leaderboard' : 'View Detailed Stats and Rank'
+      );
     }
     if (menuBtn) {
       const inGameplay = this.state === 'READY' || this.state === 'PLAYING';
@@ -690,9 +752,11 @@ class APARaiseTheStandardGame {
     if (muteBtn) {
       muteBtn.classList.toggle('hidden', this.state !== 'INTRO');
     }
-    if (this.state === 'RESULTS') {
+    if (isResults) {
       this._syncScoreSubmissionUI();
-      this._renderLeaderboardList();
+      if (!isAltStats) {
+        this._renderLeaderboardList();
+      }
     }
     this._syncExplainerButton();
     this._canvasRect = null;
@@ -805,16 +869,22 @@ class APARaiseTheStandardGame {
     this.hasSeenExplainer = true;
     this.state = 'READY';
     this.stateTimer = 0;
+    this.resultsView = 'leaderboard';
+    this.userChoseStatsView = false;
     this._syncMenus();
 
     this.score = 0;
     this.timeLeft = ROUND_DURATION;
     this.streak = 0;
     this.streakPips = 0;
+    this.streakFullFlashTimer = 0;
+    this._lastRtsVoiceTime = -10;
     this.bestStreak = 0;
     this.pilotsHit = 0;
     this.pilotPoints = 0;
+    this.pilotHitsByTier = { far175: 0, far125: 0, mid100: 0, near50: 0 };
     this.travelersHit = 0;
+    this.itemsDamaged = 0;
     this.rtsBonuses = 0;
     this.throwsTotal = 0;
     this.newHiScore = false;
@@ -1093,7 +1163,8 @@ class APARaiseTheStandardGame {
 
   _onApaSignHit(hx, hy) {
     if (!this.apaSign) return;
-    this.apaSign.hit();
+    const hitKind = this.apaSign.hit();
+    if (hitKind === 'on') this.itemsDamaged++;
     // APA lightbox illuminates with bright glow — 0 pts, streak untouched!
     this.audio.playSignLightOn();
 
@@ -1116,6 +1187,7 @@ class APARaiseTheStandardGame {
   _onDepartSignHit(hx, hy) {
     const newStage = this.departSign.hit(hx);
     if (!newStage) return;
+    if (newStage === 1) this.itemsDamaged++;
     // 1st hit: falls crooked; 2nd hit: falls onto the concourse floor — 0 pts, streak untouched!
     this.audio.playSignFall();
     if (newStage === 2) {
@@ -1142,6 +1214,7 @@ class APARaiseTheStandardGame {
 
   _onWindowHit(pane, hx, hy) {
     if (!pane.hit(hx, hy)) return;
+    this.itemsDamaged++;
     // Individual window shatters — NO points given or lost, streak untouched!
     this.audio.playGlassBreak();
     this.screenShake = Math.max(this.screenShake, 0.08);
@@ -1165,6 +1238,7 @@ class APARaiseTheStandardGame {
 
   _onCoffeeSignHit(hx) {
     if (!this.coffeeSign.hit(hx)) return;
+    this.itemsDamaged++;
     this.audio.playSignFall();
 
     const cols = ['#5c3a2b', '#e39c39', '#ffe082', '#8c9eb5'];
@@ -1185,6 +1259,7 @@ class APARaiseTheStandardGame {
 
   _onTrashCanHit(can, hx) {
     if (!can.hit(hx)) return;
+    this.itemsDamaged++;
     this.audio.playTrashHit();
 
     const cols = ['#e8eef5', '#ffd447', '#e32e24', '#52b8ff', '#a9bad1'];
@@ -1205,6 +1280,7 @@ class APARaiseTheStandardGame {
 
   _onPlantHit(plant, hx, hy) {
     if (!plant.hit(hx)) return;
+    this.itemsDamaged++;
     this.audio.playPlantBreak();
 
     const shardCols = ['#58667a', '#8c9eb5', '#c2d2e6'];
@@ -1268,15 +1344,20 @@ class APARaiseTheStandardGame {
       pts = 50;
       popLabel = '+50';
       popColor = '#80f4ff';
+      this.pilotHitsByTier.near50++;
     } else if (pilot.laneIndex === 1) {
       pts = 125;
       popLabel = '+125';
       popColor = '#ffe552';
+      this.pilotHitsByTier.far125++;
     } else if (isTopFarPilot) {
       pts = 175;
       popLabel = '+175 !';
       popColor = '#3dff7c';
       popScale = 2;
+      this.pilotHitsByTier.far175++;
+    } else {
+      this.pilotHitsByTier.mid100++;
     }
 
     this.pilotPoints += pts;
@@ -1293,23 +1374,22 @@ class APARaiseTheStandardGame {
       );
     }
 
-    this.popups.push(new FloatingPopup(popLabel, pilot.x, pilot.y - 54 * pilot.getScale(), popColor, popScale));
-    if (isTopFarPilot) {
-      this.audio.playFarShotExclamation();
-    } else {
-      this.audio.playPilotHit(this.streak);
-    }
-
     // 7-IN-A-ROW "RAISE THE STANDARD!" STREAK BONUS (+250!)
+    // Reset streakPips synchronously so rapid double pilot hits can NEVER trigger Raise the Standard twice!
     if (this.streakPips >= STREAK_TARGET) {
+      this.streakPips = 0;
+      this.streakFullFlashTimer = 0.65;
       this.rtsBonuses++;
-      this.score += 250;
+      const streakBonus = 250;
+      this.score += streakBonus;
       this.rtsBannerTimer = 2.05;
       this.goldFlash = 0.28;
       this.screenShake = 0.16;
 
+      // Show ONLY the single combined score (pilot hit + Raise the Standard bonus) above the hit pilot!
+      const combinedPts = pts + streakBonus;
       this.popups.push(
-        new FloatingPopup('+250 BONUS!', pilot.x, pilot.y - 72 * pilot.getScale(), '#3dff7c', 2)
+        new FloatingPopup(`+${combinedPts}`, pilot.x, pilot.y - 56 * pilot.getScale(), '#3dff7c', 2)
       );
 
       for (let i = 0; i < 24; i++) {
@@ -1328,13 +1408,24 @@ class APARaiseTheStandardGame {
         );
       }
 
+      if (isTopFarPilot) {
+        this.audio.playFarShotExclamation();
+      } else {
+        this.audio.playPilotHit(this.streak);
+      }
       this.audio.playRaiseTheStandardFanfare();
-      this.audio.speak('Raise the Standard!', { rate: 1.2, pitch: 1.15, volume: 1.0, priority: true });
+      if (this.nowSec - this._lastRtsVoiceTime >= 1.2) {
+        this._lastRtsVoiceTime = this.nowSec;
+        this.audio.speak('Raise the Standard!', { rate: 1.2, pitch: 1.15, volume: 1.0, priority: true });
+      }
+      return;
+    }
 
-      this.streakPips = STREAK_TARGET;
-      setTimeout(() => {
-        if (this.streakPips >= STREAK_TARGET) this.streakPips = 0;
-      }, 650);
+    this.popups.push(new FloatingPopup(popLabel, pilot.x, pilot.y - 54 * pilot.getScale(), popColor, popScale));
+    if (isTopFarPilot) {
+      this.audio.playFarShotExclamation();
+    } else {
+      this.audio.playPilotHit(this.streak);
     }
   }
 
@@ -1351,6 +1442,7 @@ class APARaiseTheStandardGame {
     this.travelersHit++;
     this.streak = 0;
     this.streakPips = 0;
+    this.streakFullFlashTimer = 0;
     this.score = Math.max(0, this.score - 150);
 
     this.redFlash = 0.34;
@@ -1514,6 +1606,7 @@ class APARaiseTheStandardGame {
     if (this.redFlash > 0) this.redFlash = Math.max(0, this.redFlash - dt);
     if (this.goldFlash > 0) this.goldFlash = Math.max(0, this.goldFlash - dt);
     if (this.rtsBannerTimer > 0) this.rtsBannerTimer = Math.max(0, this.rtsBannerTimer - dt);
+    if (this.streakFullFlashTimer > 0) this.streakFullFlashTimer = Math.max(0, this.streakFullFlashTimer - dt);
     if (this.finalCallBannerTimer > 0) this.finalCallBannerTimer = Math.max(0, this.finalCallBannerTimer - dt);
 
     if (this.state === 'READY') {
@@ -1613,6 +1706,8 @@ class APARaiseTheStandardGame {
         this.stateTimer = 0;
         this.tallyRevealStep = 0;
         this.tallyStepTimer = 0;
+        this.userChoseStatsView = false;
+        this.resultsView = this.firebaseReachable === false ? 'stats' : 'leaderboard';
         this.audio.stopAirportAmbience();
         this._syncMenus();
         this.audio.startMenuMusic();
@@ -1877,7 +1972,7 @@ class APARaiseTheStandardGame {
     // 2. Centered 7 Silver Pilot Wings Streak Meter right below the big timer
     const wingsStartX = 61;
     for (let i = 0; i < STREAK_TARGET; i++) {
-      const lit = i < this.streakPips;
+      const lit = this.streakFullFlashTimer > 0 || i < this.streakPips;
       const icon = lit ? this.sprites.streakIcons.on : this.sprites.streakIcons.off;
       ctx.drawImage(icon, wingsStartX + i * 22, 32, 18, 10);
     }
@@ -2006,6 +2101,11 @@ class APARaiseTheStandardGame {
   }
 
   _renderResultsScreen(ctx) {
+    if (this._isUsingAltStatsView()) {
+      this._renderAlternateResultsScreen(ctx);
+      return;
+    }
+
     ctx.fillStyle = 'rgba(5, 10, 24, 0.92)';
     ctx.fillRect(0, 0, GAME_W, GAME_H);
 
@@ -2028,16 +2128,16 @@ class APARaiseTheStandardGame {
       align: 'center',
     });
 
-    drawPixelText(ctx, rank.title, cx, 31, {
+    drawPixelText(ctx, rank.title, cx, 32, {
       scale: 2,
       color: rank.color,
       outline: '#060c1c',
       align: 'center',
     });
 
-    // 2. FINAL SCORE HERO BOX (y: 51..95 — no leading zeros, no High Score line underneath)
+    // 2. FINAL SCORE HERO BOX (y: 52..96 — no leading zeros, no High Score line underneath)
     const boxX = 16;
-    const boxY = 51;
+    const boxY = 52;
     const boxW = GAME_W - 32;
     const boxH = 44;
     ctx.fillStyle = '#112759';
@@ -2060,7 +2160,7 @@ class APARaiseTheStandardGame {
       align: 'center',
     });
 
-    // 3. 4-ROW MISSION STATS (y: 101..163 — PILOTS HIT, TRAVELERS HIT, STREAKS, green ACCURACY)
+    // 3. 4-ROW MISSION STATS (y: 102..164 — PILOTS HIT, TRAVELERS HIT, STREAKS, green ACCURACY)
     const acc = this.throwsTotal > 0 ? Math.round((this.pilotsHit / this.throwsTotal) * 100) : 0;
     const statRows = [
       { label: 'PILOTS HIT',    labelCol: '#cfe0fa', val: `x ${this.pilotsHit}`,    valCol: '#6eff8e' },
@@ -2070,7 +2170,7 @@ class APARaiseTheStandardGame {
     ];
 
     for (let i = 0; i < statRows.length; i++) {
-      const ry = 104 + i * 16;
+      const ry = 105 + i * 16;
       ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.52)' : 'rgba(12, 26, 58, 0.52)';
       ctx.fillRect(16, ry - 3, GAME_W - 32, 14);
       drawPixelText(ctx, statRows[i].label, 22, ry, { scale: 1, color: statRows[i].labelCol });
@@ -2078,6 +2178,151 @@ class APARaiseTheStandardGame {
     }
 
     // Lower zone (y: 177..526) hosts red HIGH SCORE! banner (if earned), Name Submission Form, Lowered Tight-Fit Top 20 LEADERBOARD & PLAY AGAIN / MENU buttons!
+  }
+
+  _renderAlternateResultsScreen(ctx) {
+    ctx.fillStyle = 'rgba(5, 10, 24, 0.92)';
+    ctx.fillRect(0, 0, GAME_W, GAME_H);
+
+    // Outer vertical arcade panel frame
+    ctx.fillStyle = '#0c1836';
+    ctx.fillRect(8, 10, GAME_W - 16, GAME_H - 20);
+    ctx.strokeStyle = '#336bd6';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(9, 11, GAME_W - 18, GAME_H - 22);
+    ctx.fillStyle = '#e32e24';
+    ctx.fillRect(10, 12, GAME_W - 20, 3);
+
+    const cx = GAME_W / 2;
+    const rank = this._getAviationRank();
+
+    // Subtle top subtitle centered cleanly (clear of top-left BACK button when online)
+    drawPixelText(ctx, 'MISSION STATS', cx, 20, {
+      scale: 1,
+      color: '#8ab8ff',
+      align: 'center',
+    });
+
+    // 1. FINAL SCORE HERO BOX (y: 32..74 — no High Score line underneath)
+    const boxX = 16;
+    const boxY = 32;
+    const boxW = GAME_W - 32;
+    const boxH = 42;
+    ctx.fillStyle = '#112759';
+    ctx.fillRect(boxX, boxY, boxW, boxH);
+    ctx.fillStyle = '#ffd447';
+    ctx.fillRect(boxX, boxY, boxW, 2);
+    ctx.fillRect(boxX, boxY + boxH - 2, boxW, 2);
+
+    drawPixelText(ctx, 'FINAL SCORE', cx, boxY + 5, {
+      scale: 1,
+      color: '#8cc4ff',
+      align: 'center',
+    });
+
+    drawPixelText(ctx, String(this.score), cx, boxY + 16, {
+      scale: 3,
+      color: '#ffffff',
+      outline: '#070e21',
+      shadow: '#040814',
+      align: 'center',
+    });
+
+    // 2. FRAMED RANK SHOWCASE CARD (Replaces Leaderboard & Name Submission when offline or on STATS view!)
+    //    Header: "RANK" -> Rank Portrait Image -> Rank Name directly below
+    const cardX = 16;
+    const cardY = 80;
+    const cardW = GAME_W - 32;
+    const cardH = 140;
+
+    ctx.fillStyle = '#081229';
+    ctx.fillRect(cardX, cardY, cardW, cardH);
+    ctx.fillStyle = '#10214a';
+    ctx.fillRect(cardX, cardY, cardW, 22);
+    ctx.fillStyle = '#264a91';
+    ctx.fillRect(cardX, cardY + 22, cardW, 1);
+    ctx.strokeStyle = '#2d57a8';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cardX + 0.5, cardY + 0.5, cardW - 1, cardH - 1);
+
+    drawPixelText(ctx, 'RANK', cx, cardY + 4, {
+      scale: 2,
+      color: '#ffd447',
+      outline: '#060c1c',
+      align: 'center',
+    });
+
+    // Rank Illustration Image (104x68 pixel-art portrait drawn crisply at 120x78)
+    const portrait =
+      (this.sprites.rankPortraits && this.sprites.rankPortraits[rank.id]) ||
+      (this.sprites.rankIcons && this.sprites.rankIcons[rank.id]);
+    const imgW = 120;
+    const imgH = 78;
+    const imgX = Math.round(cx - imgW / 2);
+    const imgY = cardY + 27;
+
+    ctx.fillStyle = '#050b1c';
+    ctx.fillRect(imgX - 2, imgY - 2, imgW + 4, imgH + 4);
+    if (portrait) {
+      ctx.drawImage(portrait, imgX, imgY, imgW, imgH);
+    }
+    ctx.strokeStyle = rank.color;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(imgX - 1.5, imgY - 1.5, imgW + 3, imgH + 3);
+
+    // Rank Name directly under the rank image (full scale-2 for every rank including TURBULENCE DODGER!)
+    drawPixelText(ctx, rank.title, cx, cardY + 114, {
+      scale: 2,
+      color: rank.color,
+      outline: '#060c1c',
+      align: 'center',
+    });
+
+    // 3. DETAILED MISSION STATS (Core Stats + Items Damaged + Pilots Hit by Distance!)
+    const acc = this.throwsTotal > 0 ? Math.round((this.pilotsHit / this.throwsTotal) * 100) : 0;
+    const coreRows = [
+      { label: 'PILOTS HIT',    labelCol: '#cfe0fa', val: `x ${this.pilotsHit}`,    valCol: '#6eff8e' },
+      { label: 'TRAVELERS HIT', labelCol: '#cfe0fa', val: `x ${this.travelersHit}`, valCol: this.travelersHit > 0 ? '#ff6961' : '#8ab8ff' },
+      { label: 'STREAKS',       labelCol: '#cfe0fa', val: `x ${this.rtsBonuses}`,   valCol: '#ffd447' },
+      { label: 'ACCURACY',      labelCol: '#3dff7c', val: `${acc}%`,                valCol: '#3dff7c' },
+      { label: 'ITEMS DAMAGED', labelCol: '#cfe0fa', val: `x ${this.itemsDamaged}`, valCol: '#ffad66' },
+    ];
+
+    for (let i = 0; i < coreRows.length; i++) {
+      const ry = 229 + i * 17;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.54)' : 'rgba(12, 26, 58, 0.54)';
+      ctx.fillRect(16, ry - 3, GAME_W - 32, 15);
+      drawPixelText(ctx, coreRows[i].label, 22, ry, { scale: 1, color: coreRows[i].labelCol });
+      drawPixelText(ctx, coreRows[i].val, GAME_W - 22, ry, { scale: 1, color: coreRows[i].valCol, align: 'right' });
+    }
+
+    // Sub-header for Pilot Distance Breakdown
+    ctx.fillStyle = '#1d3b7a';
+    ctx.fillRect(16, 319, 44, 1);
+    ctx.fillRect(GAME_W - 60, 319, 44, 1);
+    drawPixelText(ctx, 'PILOT DISTANCES', cx, 316, {
+      scale: 1,
+      color: '#ffd447',
+      align: 'center',
+    });
+
+    const tiers = this.pilotHitsByTier || { far175: 0, far125: 0, mid100: 0, near50: 0 };
+    const distRows = [
+      { label: 'FURTHEST (+175)', labelCol: '#3dff7c', val: `x ${tiers.far175}`, valCol: '#3dff7c' },
+      { label: 'FAR (+125)',      labelCol: '#ffe552', val: `x ${tiers.far125}`, valCol: '#ffe552' },
+      { label: 'MID (+100)',      labelCol: '#a8f0ff', val: `x ${tiers.mid100}`, valCol: '#a8f0ff' },
+      { label: 'CLOSE (+50)',     labelCol: '#80f4ff', val: `x ${tiers.near50}`, valCol: '#80f4ff' },
+    ];
+
+    for (let i = 0; i < distRows.length; i++) {
+      const ry = 331 + i * 17;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 44, 96, 0.54)' : 'rgba(12, 26, 58, 0.54)';
+      ctx.fillRect(16, ry - 3, GAME_W - 32, 15);
+      drawPixelText(ctx, distRows[i].label, 22, ry, { scale: 1, color: distRows[i].labelCol });
+      drawPixelText(ctx, distRows[i].val, GAME_W - 22, ry, { scale: 1, color: distRows[i].valCol, align: 'right' });
+    }
+
+    // Bottom zone (y: 446..526) hosts PLAY AGAIN and MENU buttons cleanly with zero overlap!
   }
 }
 

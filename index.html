@@ -10,7 +10,7 @@
   <title>Raise the Standard: Lanyard Launch</title>
   <meta name="description" content="Play Raise the Standard: Lanyard Launch — a full-screen vertical 1-hand retro arcade game." />
   <link rel="preload" as="image" href="menu_pilot.png?v=1" />
-  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="stylesheet" href="style.css?v=18" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='10,0 100,49 9,100 75.5,49' fill='%23ec1c24'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -33,6 +33,9 @@
               <button id="muteToggle" class="topbar-btn" type="button" aria-pressed="false" aria-label="Toggle Sound">SOUND</button>
             </div>
           </header>
+
+          <!-- Small Top-Left STATS / BACK Toggle Button on Rank Screen -->
+          <button id="btnResultsStats" class="results-stats-btn hidden" type="button" aria-label="View Detailed Stats and Rank">STATS</button>
 
           <!-- Simplified Vertical Start Menu (Lower Thumb Zone) -->
           <div class="start-menu-overlay" id="startMenuOverlay" role="region" aria-label="Start Menu">
@@ -104,11 +107,11 @@
     </section>
   </main>
 
-  <script src="sprites.js?v=15"></script>
+  <script src="sprites.js?v=16"></script>
   <script src="audio.js?v=15"></script>
   <script src="entities.js?v=15"></script>
   <script src="intro.js?v=37"></script>
-  <script src="leaderboard.js?v=2"></script>
-  <script src="game.js?v=32"></script>
+  <script src="leaderboard.js?v=3"></script>
+  <script src="game.js?v=33"></script>
 </body>
 </html>

@@ -165,6 +165,26 @@ function validatePlayerName(rawInput) {
   return { ok: true, name: trimmed };
 }
 
+const FIREBASE_TIMEOUT_MS = 5000;
+
+function withTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out`));
+    }, ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 class GlobalLeaderboard {
   constructor() {
     this._sdkPromise = null;
@@ -179,19 +199,23 @@ class GlobalLeaderboard {
       return { db: this._db, fs: this._firestore };
     }
     if (!this._sdkPromise) {
-      this._sdkPromise = (async () => {
-        const [appMod, fsMod] = await Promise.all([
-          import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-app.js`),
-          import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-firestore.js`),
-        ]);
-        const app = appMod.initializeApp(firebaseConfig);
-        const db = fsMod.getFirestore(app);
-        this._db = db;
-        this._firestore = fsMod;
-        this._available = true;
-        this._lastError = null;
-        return { db, fs: fsMod };
-      })().catch((err) => {
+      this._sdkPromise = withTimeout(
+        (async () => {
+          const [appMod, fsMod] = await Promise.all([
+            import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-app.js`),
+            import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-firestore.js`),
+          ]);
+          const app = appMod.initializeApp(firebaseConfig);
+          const db = fsMod.getFirestore(app);
+          this._db = db;
+          this._firestore = fsMod;
+          this._available = true;
+          this._lastError = null;
+          return { db, fs: fsMod };
+        })(),
+        FIREBASE_TIMEOUT_MS,
+        'Firebase SDK load'
+      ).catch((err) => {
         this._sdkPromise = null;
         this._available = false;
         this._lastError = err;
@@ -217,7 +241,7 @@ class GlobalLeaderboard {
         fs.orderBy('score', 'desc'),
         fs.limit(maxCount)
       );
-      const snap = await fs.getDocs(q);
+      const snap = await withTimeout(fs.getDocs(q), FIREBASE_TIMEOUT_MS, 'Firestore fetch');
       const scores = [];
       snap.forEach((doc) => {
         const data = doc.data() || {};

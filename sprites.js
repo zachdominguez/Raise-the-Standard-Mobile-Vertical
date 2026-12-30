@@ -1977,6 +1977,410 @@ function buildRankIcons() {
   return icons;
 }
 
+// ============================================================================
+// LARGE 104x68 RETRO-ARCADE RANK PORTRAITS (For Alternate / Offline Rank Screen)
+// ============================================================================
+function buildRankPortraits() {
+  const portraits = {};
+  const W = 104;
+  const H = 68;
+
+  const makeCard = (topCol, botCol) => {
+    const { canvas, ctx } = makeCanvas(W, H);
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, topCol);
+    g.addColorStop(1, botCol);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    return { canvas, ctx };
+  };
+
+  // 1. LOST CARRY-ON: Lonely tilted suitcase on airport baggage carousel with LOST tag & floating "?"
+  {
+    const { canvas, ctx } = makeCard('#0b1838', '#152852');
+    // Terminal background wall & Claim sign
+    px(ctx, 0, 38, W, 12, '#1c3159');
+    px(ctx, 0, 37, W, 1, '#3c5b94');
+    px(ctx, 4, 6, 33, 12, '#070f24');
+    px(ctx, 5, 7, 31, 10, '#122854');
+    px(ctx, 5, 7, 31, 2, '#ffd447');
+    drawPixelText(ctx, 'BAG 4', 21, 10, { scale: 1, color: '#ffe552', align: 'center' });
+
+    // Moving baggage carousel conveyor belt
+    px(ctx, 0, 50, W, 18, '#172033');
+    px(ctx, 0, 50, W, 2, '#4a5c7a');
+    px(ctx, 0, 52, W, 11, '#26334a');
+    for (let x = 4; x < W; x += 12) {
+      px(ctx, x, 53, 3, 9, '#1a2438');
+      px(ctx, x + 3, 53, 1, 9, '#394a69');
+    }
+    px(ctx, 0, 63, W, 5, '#0f1626');
+
+    // Lonely rolling amber carry-on suitcase (centered)
+    px(ctx, 41, 14, 3, 12, '#a3b6d1');  // left handle tube
+    px(ctx, 59, 14, 3, 12, '#a3b6d1');  // right handle tube
+    px(ctx, 39, 11, 25, 4, '#141a29');  // handle grip
+    px(ctx, 41, 12, 21, 2, '#3a4863');
+    // Suitcase body
+    px(ctx, 34, 24, 35, 27, '#4a2c04');
+    px(ctx, 36, 26, 31, 23, '#e8a825');
+    px(ctx, 38, 28, 4, 19, '#ffd86b');  // bright shell ribs
+    px(ctx, 45, 28, 4, 19, '#c48312');
+    px(ctx, 52, 28, 4, 19, '#ffd86b');
+    px(ctx, 59, 28, 4, 19, '#c48312');
+    px(ctx, 36, 26, 31, 2, '#ffe89e');  // top gloss
+    // Wheels
+    px(ctx, 38, 51, 6, 4, '#0c101a');
+    px(ctx, 40, 52, 2, 2, '#5e6f8c');
+    px(ctx, 59, 51, 6, 4, '#0c101a');
+    px(ctx, 61, 52, 2, 2, '#5e6f8c');
+    // Dangling red/white LOST tag
+    px(ctx, 67, 30, 14, 9, '#ffffff');
+    px(ctx, 68, 31, 12, 7, '#e32e24');
+    px(ctx, 70, 33, 8, 1, '#ffffff');
+    px(ctx, 70, 35, 6, 1, '#ffffff');
+    // Floating "?" marks
+    drawPixelText(ctx, '?', 78, 10, { scale: 2, color: '#ffe552', outline: '#070f24' });
+    drawPixelText(ctx, '?', 18, 20, { scale: 2, color: '#82d4ff', outline: '#070f24' });
+    portraits.lost_carry_on = canvas;
+  }
+
+  // 2. WAND WIGGLER: Aircraft marshaller in high-vis vest & headset holding 2 glowing orange wands!
+  {
+    const { canvas, ctx } = makeCard('#091636', '#162952');
+    // Distant dusk horizon & tarmac floor with yellow taxiway line
+    px(ctx, 0, 44, W, 24, '#212b3d');
+    px(ctx, 0, 44, W, 2, '#3d4f6e');
+    px(ctx, 0, 56, W, 3, '#e0b024');    // yellow tarmac taxi stripe
+    // Distant parked jet tail silhouette
+    px(ctx, 74, 24, 14, 20, '#122042');
+    px(ctx, 80, 26, 8, 5, '#8c1d18');
+
+    // Warm orange radial glow behind both marshalling wands
+    const drawGlow = (gx, gy) => {
+      const rg = ctx.createRadialGradient(gx, gy, 2, gx, gy, 20);
+      rg.addColorStop(0, 'rgba(255, 168, 56, 0.72)');
+      rg.addColorStop(0.55, 'rgba(255, 92, 24, 0.30)');
+      rg.addColorStop(1, 'rgba(255, 92, 24, 0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(gx - 22, gy - 22, 44, 44);
+    };
+    drawGlow(24, 19);
+    drawGlow(80, 19);
+
+    // Legs & work boots on tarmac
+    px(ctx, 43, 50, 7, 13, '#111a2e');  // left trouser
+    px(ctx, 54, 50, 7, 13, '#111a2e');  // right trouser
+    px(ctx, 41, 61, 10, 4, '#080c14');  // left boot
+    px(ctx, 53, 61, 10, 4, '#080c14');  // right boot
+
+    // Torso: Dark ramp shirt + bright neon high-visibility safety vest with silver reflective stripes!
+    px(ctx, 40, 28, 24, 23, '#142342'); // navy work shirt base
+    px(ctx, 42, 29, 20, 21, '#b8f229'); // neon lime-yellow safety vest!
+    px(ctx, 44, 29, 16, 20, '#d2ff42');
+    px(ctx, 50, 29, 4, 21, '#142342');  // center vest opening/zipper
+    // Crisp silver-white reflective stripes (horizontal + vertical)
+    px(ctx, 42, 43, 20, 3, '#eef6ff');
+    px(ctx, 42, 37, 20, 2, '#eef6ff');
+    px(ctx, 45, 29, 2, 16, '#eef6ff');
+    px(ctx, 57, 29, 2, 16, '#eef6ff');
+
+    // Raised arms holding the two glowing orange wands!
+    // Left arm
+    px(ctx, 32, 28, 10, 6, '#142342');
+    px(ctx, 26, 23, 8, 7, '#1b2e57');
+    px(ctx, 24, 21, 5, 5, '#eab084');   // left hand
+    // Right arm
+    px(ctx, 62, 28, 10, 6, '#142342');
+    px(ctx, 70, 23, 8, 7, '#1b2e57');
+    px(ctx, 75, 21, 5, 5, '#eab084');   // right hand
+
+    // Head, ramp cap, ear-defender hearing muffs, and cheerful expression
+    px(ctx, 46, 13, 12, 14, '#eab084'); // face
+    px(ctx, 46, 24, 12, 3, '#c78c62');  // chin shade
+    px(ctx, 49, 18, 2, 2, '#101521');   // left eye
+    px(ctx, 54, 18, 2, 2, '#101521');   // right eye
+    px(ctx, 49, 22, 6, 2, '#ffffff');   // big grin
+    // Ramp cap
+    px(ctx, 45, 8, 14, 6, '#142a59');
+    px(ctx, 44, 12, 17, 2, '#09142e');  // visor
+    // Yellow/black aviation ear-muff headset!
+    px(ctx, 45, 7, 14, 2, '#1b2230');   // headband
+    px(ctx, 42, 15, 4, 7, '#ffbf26');   // left ear cup
+    px(ctx, 43, 16, 2, 5, '#1b2230');
+    px(ctx, 58, 15, 4, 7, '#ffbf26');   // right ear cup
+    px(ctx, 59, 16, 2, 5, '#1b2230');
+
+    // TWO BRIGHT GLOWING ORANGE MARSHALLING WANDS!
+    const drawBigWand = (wx, wy, ang) => {
+      ctx.save();
+      ctx.translate(wx, wy);
+      ctx.rotate(ang);
+      // Black rubber handle grip
+      px(ctx, -2, 1, 5, 9, '#0a0f1c');
+      px(ctx, -1, 2, 3, 7, '#34415c');
+      // Blazing orange glowing light wand cone
+      px(ctx, -4, -17, 9, 18, '#a82208');
+      px(ctx, -3, -16, 7, 17, '#ff5912');
+      px(ctx, -2, -16, 5, 16, '#ffa229');
+      px(ctx, -1, -15, 3, 14, '#ffe985');
+      px(ctx, 0, -14, 1, 12, '#ffffff'); // hot glowing core
+      ctx.restore();
+    };
+    drawBigWand(26, 22, -0.38);
+    drawBigWand(78, 22, 0.38);
+
+    // Wiggle motion arcs & bright orange-gold sparkles!
+    px(ctx, 9, 9, 3, 2, '#ff9e38');
+    px(ctx, 7, 14, 2, 4, '#ffe552');
+    px(ctx, 92, 9, 3, 2, '#ff9e38');
+    px(ctx, 95, 14, 2, 4, '#ffe552');
+    px(ctx, 18, 4, 2, 2, '#ffffff');
+    px(ctx, 84, 4, 2, 2, '#ffffff');
+    portraits.tarmac_wand = canvas;
+  }
+
+  // 3. SIM TRAINEE: Retro cockpit flight simulator with dual CRT artificial horizons & control yoke
+  {
+    const { canvas, ctx } = makeCard('#07122b', '#13244a');
+    // Cockpit window frame + stars/horizon outside
+    px(ctx, 6, 4, 92, 16, '#040917');
+    px(ctx, 8, 6, 88, 12, '#102954');
+    px(ctx, 8, 12, 88, 6, '#1f3b6e');
+    px(ctx, 50, 4, 4, 16, '#0c1424');   // center windshield post
+    // Dashboard glare shield
+    px(ctx, 4, 18, 96, 30, '#1c283d');
+    px(ctx, 6, 20, 92, 26, '#101829');
+    // Left CRT Artificial Horizon PFD
+    px(ctx, 12, 23, 30, 20, '#070d1c');
+    px(ctx, 14, 25, 26, 8, '#1fa0e6');  // blue sky
+    px(ctx, 14, 33, 26, 8, '#965621');  // amber ground
+    px(ctx, 14, 32, 26, 1, '#ffffff');  // horizon bar
+    px(ctx, 22, 31, 10, 2, '#ffe552');  // pitch indicator
+    // Right CRT Navigation Radar Display
+    px(ctx, 62, 23, 30, 20, '#070d1c');
+    px(ctx, 64, 25, 26, 16, '#082420');
+    px(ctx, 76, 28, 2, 10, '#3dff7c');  // flight path line
+    px(ctx, 71, 31, 12, 2, '#3dff7c');
+    px(ctx, 75, 36, 4, 3, '#ffe552');   // aircraft blip
+    // Center warning/indicator lights
+    px(ctx, 46, 24, 4, 3, '#3dff7c');
+    px(ctx, 54, 24, 4, 3, '#3dff7c');
+    px(ctx, 46, 30, 4, 3, '#ffd447');
+    px(ctx, 54, 30, 4, 3, '#ff4d45');
+    px(ctx, 46, 36, 12, 5, '#2b3b59');
+    // Foreground Control Yoke
+    px(ctx, 48, 46, 8, 22, '#0b101c');
+    px(ctx, 50, 46, 4, 22, '#2d3a52');
+    px(ctx, 28, 44, 48, 8, '#0b101c');
+    px(ctx, 30, 46, 44, 4, '#445573');
+    px(ctx, 26, 34, 9, 20, '#141c2b');  // left grip horn
+    px(ctx, 28, 36, 5, 16, '#2f3d57');
+    px(ctx, 69, 34, 9, 20, '#141c2b');  // right grip horn
+    px(ctx, 71, 36, 5, 16, '#2f3d57');
+    px(ctx, 29, 37, 3, 4, '#e32e24');   // red trim switch
+    px(ctx, 72, 37, 3, 4, '#47c8ff');   // autopilot disc switch
+    portraits.sim_trainee = canvas;
+  }
+
+  // 4. TURBULENCE DODGER: Banking AA-striped silver jet weaving through storm clouds & lightning!
+  {
+    const { canvas, ctx } = makeCard('#071029', '#1b2f59');
+    // Storm cloud banks (top-left & bottom-right)
+    const drawCloud = (cx, cy, c1, c2) => {
+      px(ctx, cx, cy + 5, 28, 10, c1);
+      px(ctx, cx + 4, cy, 18, 10, c2);
+      px(ctx, cx + 10, cy - 3, 12, 6, '#768cad');
+    };
+    drawCloud(4, 6, '#394a69', '#52678a');
+    drawCloud(72, 46, '#394a69', '#52678a');
+    drawCloud(68, 6, '#2a3854', '#425678');
+
+    // Bright jagged lightning bolts!
+    px(ctx, 16, 20, 4, 9, '#ffe552');
+    px(ctx, 13, 27, 7, 4, '#ffffff');
+    px(ctx, 15, 31, 4, 10, '#ffe552');
+    px(ctx, 14, 41, 3, 6, '#ffffff');
+
+    px(ctx, 84, 18, 4, 8, '#ffe552');
+    px(ctx, 81, 24, 7, 4, '#ffffff');
+    px(ctx, 83, 28, 4, 10, '#ffe552');
+
+    // Speed lines behind banking jet
+    px(ctx, 8, 52, 20, 2, 'rgba(130, 212, 255, 0.55)');
+    px(ctx, 16, 58, 18, 2, 'rgba(255, 255, 255, 0.45)');
+
+    // Sleek banking silver airliner weaving right through the center!
+    ctx.save();
+    ctx.translate(52, 35);
+    ctx.rotate(-0.24);
+    // Tail fin
+    px(ctx, -26, -18, 9, 14, '#1a4fa3');
+    px(ctx, -26, -18, 7, 5, '#e32e24');
+    px(ctx, -24, -12, 5, 2, '#ffffff');
+    // Fuselage
+    px(ctx, -24, -6, 48, 11, '#dce6f5');
+    px(ctx, -22, -5, 44, 4, '#ffffff');
+    px(ctx, -24, 1, 46, 2, '#1a4fa3');  // AA blue cheatline
+    px(ctx, -24, 3, 44, 2, '#e32e24');  // AA red cheatline
+    // Nose cone & cockpit glass
+    px(ctx, 22, -4, 6, 8, '#dce6f5');
+    px(ctx, 16, -4, 7, 4, '#0c1c3d');
+    px(ctx, 17, -3, 4, 2, '#6ed4ff');
+    // Cabin windows
+    for (let wx = -14; wx <= 10; wx += 5) {
+      px(ctx, wx, -2, 2, 2, '#1b3566');
+    }
+    // Swept wing + jet engine pod
+    px(ctx, -8, 4, 22, 5, '#9fb3cf');
+    px(ctx, -14, 7, 18, 4, '#6e84a3');
+    px(ctx, -2, 8, 9, 5, '#2b3952');
+    px(ctx, 6, 9, 2, 3, '#ffad47');     // engine gleam
+    ctx.restore();
+    portraits.turbulence_dodger = canvas;
+  }
+
+  // 5. FIRST OFFICER: Bold navy epaulette with 3 gleaming silver stripes + silver wings pin!
+  {
+    const { canvas, ctx } = makeCard('#081433', '#132d69');
+    // Subtle diagonal metallic sheen
+    ctx.fillStyle = 'rgba(130, 212, 255, 0.12)';
+    ctx.fillRect(0, 0, W, 20);
+
+    // Large crisp First Officer Epaulette Board
+    px(ctx, 20, 6, 64, 40, '#050b1c');
+    px(ctx, 22, 8, 60, 36, '#102454');
+    px(ctx, 24, 10, 56, 32, '#19377a');
+    // Silver uniform button at top
+    px(ctx, 48, 11, 8, 6, '#dce8f7');
+    px(ctx, 50, 12, 4, 2, '#ffffff');
+    // 3 Gleaming Silver First Officer Stripes!
+    for (let s = 0; s < 3; s++) {
+      const sy = 20 + s * 7;
+      px(ctx, 24, sy, 56, 3, '#ffffff');
+      px(ctx, 24, sy + 3, 56, 2, '#99b2d1');
+    }
+    // Gleaming Silver Aviator Wings below epaulette
+    px(ctx, 22, 52, 60, 3, '#dce8f7');
+    px(ctx, 28, 55, 48, 3, '#9fb5d4');
+    px(ctx, 36, 58, 32, 3, '#7289ab');
+    px(ctx, 47, 50, 10, 12, '#eef6ff');
+    px(ctx, 49, 52, 6, 8, '#1a4fa3');
+    px(ctx, 51, 53, 2, 6, '#e32e24');
+    // Sparkles
+    px(ctx, 11, 14, 3, 1, '#6eff8e'); px(ctx, 12, 13, 1, 3, '#6eff8e');
+    px(ctx, 90, 26, 3, 1, '#ffffff'); px(ctx, 91, 25, 1, 3, '#ffffff');
+    portraits.first_officer = canvas;
+  }
+
+  // 6. CHECK AIRMAN: Aviation checkride clipboard with giant glowing green PASS check & silver wings!
+  {
+    const { canvas, ctx } = makeCard('#071733', '#123163');
+    // Flanking gleaming silver wings behind clipboard
+    px(ctx, 6, 20, 24, 5, '#dce8f7');
+    px(ctx, 10, 25, 20, 4, '#99b2d1');
+    px(ctx, 14, 29, 16, 4, '#6e87ab');
+    px(ctx, 74, 20, 24, 5, '#dce8f7');
+    px(ctx, 74, 25, 20, 4, '#99b2d1');
+    px(ctx, 74, 29, 16, 4, '#6e87ab');
+
+    // Clipboard board & top metallic clip
+    px(ctx, 29, 8, 46, 54, '#081021');
+    px(ctx, 31, 10, 42, 50, '#22417d');
+    px(ctx, 35, 14, 34, 42, '#f0f6ff'); // crisp checkride paper
+    px(ctx, 41, 5, 22, 9, '#7d92b0');   // silver clipboard clasp
+    px(ctx, 44, 6, 16, 4, '#ffffff');
+    px(ctx, 48, 3, 8, 4, '#a8bddb');
+
+    // Checklist lines
+    px(ctx, 39, 20, 18, 2, '#8fa3bf');
+    px(ctx, 39, 26, 15, 2, '#8fa3bf');
+    px(ctx, 39, 32, 19, 2, '#8fa3bf');
+    px(ctx, 39, 38, 12, 2, '#8fa3bf');
+
+    // Bold glowing neon-green PASS checkmark!
+    px(ctx, 46, 42, 4, 6, '#14a348');
+    px(ctx, 50, 46, 4, 6, '#1ec45a');
+    px(ctx, 54, 42, 4, 8, '#3dff7c');
+    px(ctx, 58, 36, 4, 8, '#3dff7c');
+    px(ctx, 62, 30, 4, 8, '#8cffb0');
+    px(ctx, 66, 25, 4, 7, '#ffffff');
+
+    // Cyan/gold check stars
+    px(ctx, 14, 10, 3, 1, '#52e5ff'); px(ctx, 15, 9, 1, 3, '#52e5ff');
+    px(ctx, 86, 10, 3, 1, '#ffd447'); px(ctx, 87, 9, 1, 3, '#ffd447');
+    portraits.check_airman = canvas;
+  }
+
+  // 7. CAPTAIN: Heroic Airline Captain in Officer Cap, Aviator Sunglasses & 4 Gleaming Stripes + Gold Stars!
+  {
+    const { canvas, ctx } = makeCard('#0b163b', '#1b2f6e');
+    // Golden celebratory starburst glow behind Captain
+    const rg = ctx.createRadialGradient(52, 32, 4, 52, 32, 44);
+    rg.addColorStop(0, 'rgba(255, 212, 71, 0.36)');
+    rg.addColorStop(0.6, 'rgba(255, 212, 71, 0.10)');
+    rg.addColorStop(1, 'rgba(255, 212, 71, 0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Captain's Uniform Shoulders & Jacket
+    px(ctx, 18, 44, 68, 24, '#0c1836');
+    px(ctx, 20, 46, 64, 22, '#142754');
+    // White dress shirt & navy tie V-neck
+    px(ctx, 43, 44, 18, 24, '#eef5ff');
+    px(ctx, 49, 46, 6, 22, '#0c193b');
+    px(ctx, 50, 48, 4, 18, '#1a3878');
+    // 4 Gleaming Silver Captain Stripes on BOTH Shoulder Epaulettes!
+    for (let s = 0; s < 4; s++) {
+      const sxL = 22 + s * 4;
+      const sxR = 67 + s * 4;
+      px(ctx, sxL, 45, 2, 10, '#ffffff');
+      px(ctx, sxL + 2, 45, 1, 10, '#8ea6c7');
+      px(ctx, sxR, 45, 2, 10, '#ffffff');
+      px(ctx, sxR + 2, 45, 1, 10, '#8ea6c7');
+    }
+    // Silver chest wings badge
+    px(ctx, 64, 58, 14, 3, '#eef6ff');
+    px(ctx, 67, 61, 8, 2, '#99b2d1');
+
+    // Heroic Captain Head + Cool Aviator Sunglasses + Confident Smile!
+    px(ctx, 41, 22, 22, 22, '#eab084');
+    px(ctx, 41, 40, 22, 4, '#c4865a');
+    // Aviator sunglasses (gold frame + dark reflective lenses)
+    px(ctx, 41, 27, 22, 2, '#ffd447');
+    px(ctx, 42, 28, 9, 6, '#0b1426');
+    px(ctx, 53, 28, 9, 6, '#0b1426');
+    px(ctx, 43, 29, 3, 2, '#6ed4ff');   // lens shine
+    px(ctx, 54, 29, 3, 2, '#6ed4ff');
+    px(ctx, 47, 37, 10, 3, '#ffffff');  // confident smile!
+
+    // Iconic Captain's Officer Cap with APA Red/Silver Winged Emblem!
+    px(ctx, 32, 6, 40, 14, '#091229');
+    px(ctx, 34, 8, 36, 11, '#16316b');
+    px(ctx, 37, 8, 30, 3, '#3062c4');   // crown highlight
+    px(ctx, 35, 18, 34, 5, '#050812');  // glossy black visor
+    px(ctx, 42, 19, 20, 2, '#6f85a8');  // visor gleam
+    // Winged Cap Emblem
+    px(ctx, 44, 10, 16, 6, '#eef6ff');
+    px(ctx, 50, 10, 4, 6, '#e32e24');
+    px(ctx, 51, 11, 2, 4, '#ffd447');
+
+    // Golden celebration stars flanking Captain!
+    const drawStar = (sx, sy, col) => {
+      px(ctx, sx - 2, sy, 5, 1, col);
+      px(ctx, sx, sy - 2, 1, 5, col);
+      px(ctx, sx - 1, sy - 1, 3, 3, '#ffffff');
+    };
+    drawStar(14, 16, '#ffd447');
+    drawStar(90, 16, '#ffd447');
+    drawStar(12, 36, '#ffe880');
+    drawStar(92, 36, '#ffe880');
+    portraits.captain = canvas;
+  }
+
+  return portraits;
+}
+
 // --- Master Sprite Factory ---
 function createSpriteBank() {
   return {
@@ -1990,6 +2394,7 @@ function createSpriteBank() {
     streakIcons: buildStreakIcons(),
     miniIcons: buildMiniIcons(),
     rankIcons: buildRankIcons(),
+    rankPortraits: buildRankPortraits(),
   };
 }
 

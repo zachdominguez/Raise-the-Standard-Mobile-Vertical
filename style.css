@@ -561,6 +561,35 @@ button:focus-visible {
   filter: brightness(1.1);
 }
 
+/* --- Small Top-Left STATS / BACK Toggle Button on Rank Screen --- */
+.results-stats-btn {
+  position: absolute;
+  top: 2.8%;
+  left: 4.8%;
+  z-index: 15;
+  appearance: none;
+  min-width: 50px;
+  height: clamp(22px, 3.0vh, 26px);
+  padding: 0 8px;
+  font-family: inherit;
+  font-size: clamp(9.5px, 2.5vw, 11px);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #e4f0ff;
+  background: rgba(16, 33, 72, 0.92);
+  border: 1.5px solid #5994ff;
+  border-radius: 5px;
+  box-shadow: 0 2px 0 #071024;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.results-stats-btn:active,
+.results-stats-btn.is-pressed {
+  transform: translateY(1px);
+  filter: brightness(1.12);
+}
+
 /* --- Results Screen Overlay: High Score Banner + Name Submission + Lowered Tight-Fit Top 20 LEADERBOARD + Actions --- */
 .results-menu-overlay {
   position: absolute;
@@ -574,6 +603,14 @@ button:focus-visible {
   align-items: stretch;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.results-menu-overlay.is-alt-stats {
+  pointer-events: none;
+}
+
+.results-menu-overlay.is-alt-stats .results-actions {
+  pointer-events: auto;
 }
 
 .score-submit-form {
@@ -876,7 +913,8 @@ button:focus-visible {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .topbar-btn:hover {
+  .topbar-btn:hover,
+  .results-stats-btn:hover {
     background: linear-gradient(180deg, #25478c 0%, #142a57 100%);
     border-color: #6b99f0;
   }
