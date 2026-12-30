@@ -2128,23 +2128,18 @@ class APARaiseTheStandardGame {
       align: 'center',
     });
 
-    // Crisp pixel-art rank portrait directly between "RANK" and the rank title (clear of top-left STATS button!)
+    // Crisp transparent pixel-art rank portrait directly between "RANK" and the rank title (no box or border!)
     const portrait =
       (this.sprites.rankPortraits && this.sprites.rankPortraits[rank.id]) ||
       (this.sprites.rankIcons && this.sprites.rankIcons[rank.id]);
-    const imgW = 92;
-    const imgH = 60;
+    const imgW = 96;
+    const imgH = 62;
     const imgX = Math.round(cx - imgW / 2);
-    const imgY = 29;
+    const imgY = 28;
 
-    ctx.fillStyle = '#050b1c';
-    ctx.fillRect(imgX - 2, imgY - 2, imgW + 4, imgH + 4);
     if (portrait) {
       ctx.drawImage(portrait, imgX, imgY, imgW, imgH);
     }
-    ctx.strokeStyle = rank.color;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(imgX - 1.5, imgY - 1.5, imgW + 3, imgH + 3);
 
     drawPixelText(ctx, rank.title, cx, 95, {
       scale: 2,
@@ -2247,7 +2242,7 @@ class APARaiseTheStandardGame {
     });
 
     // 2. FRAMED RANK SHOWCASE CARD (Replaces Leaderboard & Name Submission when offline or on STATS view!)
-    //    Header: "RANK" -> Large Rank Portrait Image -> Rank Name directly below
+    //    Header: "RANK" -> Large Borderless Transparent Rank Image -> Rank Name directly below
     const cardX = 16;
     const cardY = 81;
     const cardW = GAME_W - 32;
@@ -2270,23 +2265,18 @@ class APARaiseTheStandardGame {
       align: 'center',
     });
 
-    // Rank Illustration Image (104x68 pixel-art portrait drawn crisply at 132x86)
+    // Borderless transparent Rank Illustration Image (104x68 drawn crisply at 136x89)
     const portrait =
       (this.sprites.rankPortraits && this.sprites.rankPortraits[rank.id]) ||
       (this.sprites.rankIcons && this.sprites.rankIcons[rank.id]);
-    const imgW = 132;
-    const imgH = 86;
+    const imgW = 136;
+    const imgH = 89;
     const imgX = Math.round(cx - imgW / 2);
-    const imgY = cardY + 28;
+    const imgY = cardY + 27;
 
-    ctx.fillStyle = '#050b1c';
-    ctx.fillRect(imgX - 2, imgY - 2, imgW + 4, imgH + 4);
     if (portrait) {
       ctx.drawImage(portrait, imgX, imgY, imgW, imgH);
     }
-    ctx.strokeStyle = rank.color;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(imgX - 1.5, imgY - 1.5, imgW + 3, imgH + 3);
 
     // Rank Name directly under the rank image (full scale-2 for every rank including TURBULENCE DODGER!)
     drawPixelText(ctx, rank.title, cx, cardY + 124, {
